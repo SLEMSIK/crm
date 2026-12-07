@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796646757091,
+      "tag": "0000_heavy_triathlon",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796648483516,
+      "tag": "0001_exotic_edwin_jarvis",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796649456247,
+      "tag": "0002_whole_rocket_racer",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796650747511,
+      "tag": "0003_purple_alex_power",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796652308348,
+      "tag": "0004_melodic_screwball",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796653839394,
+      "tag": "0005_greedy_makkari",
+      "breakpoints": true
+    }
+  ]
+}

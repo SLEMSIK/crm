@@ -15,6 +15,8 @@ NGINX_SNIPPET="/etc/nginx/snippets/${APP_NAME}-security.conf"
 CERTBOT_ROOT="/var/www/certbot"
 SERVICE="${APP_NAME}.service"
 BACKUP_KEEP_DAYS="${CRM_BACKUP_KEEP_DAYS:-14}"
+# Только системные каталоги: Node.js берётся из /usr/bin, а не из nvm пользователя.
+SYSTEM_PATH="/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="$(dirname "${DEPLOY_DIR}")"
@@ -62,8 +64,14 @@ sync_code() {
 # Устанавливает зависимости и собирает клиент от имени пользователя приложения.
 build_app() {
   chown -R "${APP_USER}:${APP_USER}" "${APP_DIR}"
-  runuser -u "${APP_USER}" -- env HOME="/home/${APP_USER}" bash -c \
+  # PATH задаётся явно: если у root есть свой Node.js (nvm и т. п.), нативные модули
+  # собрались бы под него, а служба запускается системным /usr/bin/node и падает.
+  runuser -u "${APP_USER}" -- env -i HOME="/home/${APP_USER}" PATH="${SYSTEM_PATH}" bash -c \
     "cd '${APP_DIR}' && npm ci --no-audit --no-fund && npm run build -w client"
+  # Модуль базы данных должен загружаться тем же Node.js, которым запускается служба.
+  runuser -u "${APP_USER}" -- env -i HOME="/home/${APP_USER}" PATH="${SYSTEM_PATH}" \
+    /usr/bin/node -e "process.chdir('${APP_DIR}'); require('${APP_DIR}/node_modules/better-sqlite3')(':memory:').prepare('select 1').get()" ||
+    die "Модуль базы данных не работает под /usr/bin/node $(/usr/bin/node -v)"
 }
 
 # Ждёт, пока сервер приложения начнёт отвечать.

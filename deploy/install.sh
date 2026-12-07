@@ -23,8 +23,11 @@ log "Системные пакеты"
 apt-get update -y
 apt-get install -y ca-certificates curl gnupg rsync openssl sqlite3 cron nginx build-essential python3
 
-log "Node.js 20 LTS"
-if ! command -v node >/dev/null 2>&1 || [[ "$(node -v | cut -d. -f1)" != "v20" ]]; then
+# Подходит любой системный Node.js от 20-й версии; если его нет — ставится 20 LTS.
+# Node.js из nvm в домашней папке не годится: служба работает от пользователя ${APP_USER}.
+node_major() { /usr/bin/node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/'; }
+log "Node.js"
+if [[ ! -x /usr/bin/node ]] || [[ "$(node_major)" -lt 20 ]]; then
   install -d -m 0755 /etc/apt/keyrings
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key |
     gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
@@ -33,7 +36,8 @@ if ! command -v node >/dev/null 2>&1 || [[ "$(node -v | cut -d. -f1)" != "v20" ]
   apt-get update -y
   apt-get install -y nodejs
 fi
-log "Node.js $(node -v), npm $(npm -v)"
+[[ -x /usr/bin/npm ]] || die "Не найден /usr/bin/npm. Установите пакет npm или Node.js из NodeSource"
+log "Node.js $(/usr/bin/node -v), npm $(/usr/bin/npm -v)"
 
 log "Пользователь и каталоги"
 if ! id -u "${APP_USER}" >/dev/null 2>&1; then

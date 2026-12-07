@@ -6,8 +6,12 @@ require_root "$@"
 
 [[ -f "${ENV_FILE}" ]] || die "Система не установлена: сначала запустите deploy/install.sh"
 
-log "Резервная копия перед обновлением"
-bash "${DEPLOY_DIR}/backup.sh"
+if [[ -f "$(env_get DATABASE_PATH)" ]]; then
+  log "Резервная копия перед обновлением"
+  bash "${DEPLOY_DIR}/backup.sh"
+else
+  warn "Базы данных ещё нет — резервная копия не делается"
+fi
 
 log "Копирую код в ${APP_DIR}"
 sync_code

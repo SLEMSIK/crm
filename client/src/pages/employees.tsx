@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { LayoutGrid, List, Mail, Phone, Search, SearchX, Users } from 'lucide-react';
 import { ROLE_LABELS, fullName, type EmployeeDto } from '@crm/shared';
@@ -33,6 +34,23 @@ export default function EmployeesPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<EmployeeDto | null>(null);
   const debouncedSearch = useDebounce(search.trim());
+
+  // Ссылка вида /employees?employee=<id> (из глобального поиска) открывает карточку.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedId = searchParams.get('employee');
+  const linked = useQuery({
+    queryKey: ['employees', 'card', linkedId],
+    queryFn: () => employeesApi.get(linkedId ?? ''),
+    enabled: linkedId !== null,
+    retry: false,
+  });
+  useEffect(() => {
+    if (linked.data) setSelected(linked.data);
+  }, [linked.data]);
+  const closeCard = () => {
+    setSelected(null);
+    if (linkedId !== null) setSearchParams({}, { replace: true });
+  };
 
   const departments = useQuery({ queryKey: queryKeys.departments, queryFn: departmentsApi.list });
 
@@ -236,7 +254,7 @@ export default function EmployeesPage() {
         />
       )}
 
-      <EmployeeProfileModal employee={selected} onClose={() => setSelected(null)} />
+      <EmployeeProfileModal employee={selected} onClose={closeCard} />
     </>
   );
 }

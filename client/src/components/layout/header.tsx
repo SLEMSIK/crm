@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, Search, User } from 'lucide-react';
+import { LogOut, Menu, User } from 'lucide-react';
 import { ROLE_LABELS, fullName, type UserDto } from '@crm/shared';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -10,10 +10,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip } from '@/components/ui/tooltip';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import { HeaderTimer } from '@/features/tasks/header-timer';
 import { useLogout } from '@/hooks/useAuth';
+import { GlobalSearch } from './global-search';
 import { ThemeToggle } from './theme-toggle';
 
 interface HeaderProps {
@@ -37,22 +37,7 @@ export function Header({ user, onOpenMenu }: HeaderProps) {
         <Menu className="!size-5" aria-hidden />
       </Button>
 
-      {/* Глобальный поиск появится вместе с задачами и заявками */}
-      <Tooltip label="Поиск появится на следующих этапах" side="bottom">
-        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-md bg-fill/10 px-3 text-sm text-subtle-foreground">
-          <Search className="size-4 shrink-0" aria-hidden />
-          <input
-            type="search"
-            disabled
-            aria-label="Глобальный поиск"
-            placeholder="Поиск: задачи, заявки, контрагенты, сотрудники"
-            className="min-w-0 flex-1 cursor-not-allowed truncate bg-transparent outline-none placeholder:text-subtle-foreground"
-          />
-          <kbd className="hidden rounded-[6px] border bg-surface/60 px-1.5 py-0.5 font-sans text-[11px] font-medium sm:inline">
-            ⌘K
-          </kbd>
-        </div>
-      </Tooltip>
+      <GlobalSearch />
 
       <div className="ml-auto flex min-w-0 items-center gap-0.5 md:gap-1">
         <HeaderTimer />

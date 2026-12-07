@@ -23,15 +23,16 @@ log "Системные пакеты"
 apt-get update -y
 apt-get install -y ca-certificates curl gnupg rsync openssl sqlite3 cron nginx build-essential python3
 
-# Подходит любой системный Node.js от 20-й версии; если его нет — ставится 20 LTS.
+# Нужен системный Node.js от 22-й версии (требование модуля базы данных better-sqlite3).
+# Если его нет или он старше — ставится 22 LTS из NodeSource.
 # Node.js из nvm в домашней папке не годится: служба работает от пользователя ${APP_USER}.
 node_major() { /usr/bin/node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/'; }
 log "Node.js"
-if [[ ! -x /usr/bin/node ]] || [[ "$(node_major)" -lt 20 ]]; then
+if [[ ! -x /usr/bin/node ]] || [[ "$(node_major)" -lt 22 ]]; then
   install -d -m 0755 /etc/apt/keyrings
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key |
     gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
-  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" \
+  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" \
     >/etc/apt/sources.list.d/nodesource.list
   apt-get update -y
   apt-get install -y nodejs

@@ -7,7 +7,14 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', 'server/drizzle/**', 'data/**', 'uploads/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      'server/drizzle/**',
+      'data/**',
+      'uploads/**',
+      'client/public/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

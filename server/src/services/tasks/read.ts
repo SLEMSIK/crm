@@ -334,12 +334,23 @@ export function listTasks(user: UserRow, query: TaskListQuery): Paginated<TaskLi
       .where(where)
       .get()?.value ?? 0;
 
-  const rows = selectTasks(user, now)
+  // Сначала — только идентификаторы страницы: иначе SQLite считает подзапросы
+  // со счётчиками для каждой строки выборки, а не для одной страницы.
+  const pageIds = db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .innerJoin(creator, eq(tasks.creatorId, creator.id))
     .where(where)
     .orderBy(...orderBy(query, now))
     .limit(query.limit)
     .offset((query.page - 1) * query.limit)
-    .all();
+    .all()
+    .map((row) => row.id);
+
+  const found =
+    pageIds.length > 0 ? selectTasks(user, now).where(inArray(tasks.id, pageIds)).all() : [];
+  const byId = new Map(found.map((row) => [row.task.id, row]));
+  const rows = pageIds.flatMap((id) => byId.get(id) ?? []);
 
   return {
     items: hydrate(user, rows).map(stripAccess),

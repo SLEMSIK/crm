@@ -1,0 +1,99 @@
+# CRM: статика клиента + прокси на Express. Файл создаётся скриптами deploy/,
+# правки вручную будут перезаписаны при следующем запуске.
+
+map $http_upgrade $crm_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+upstream crm_backend {
+    server 127.0.0.1:__API_PORT__;
+    keepalive 16;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __SERVER_NAME__;
+
+    # Проверка домена для Let's Encrypt.
+    location /.well-known/acme-challenge/ {
+        root __CERTBOT_ROOT__;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __SERVER_NAME__;
+
+    ssl_certificate     __SSL_CERT__;
+    ssl_certificate_key __SSL_KEY__;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:crm_ssl:10m;
+    ssl_session_timeout 1d;
+
+    server_tokens off;
+    root __APP_DIR__/client/dist;
+    index index.html;
+
+    # Загрузка файлов до 200 МБ.
+    client_max_body_size 210m;
+    client_body_timeout 1800s;
+    send_timeout 1800s;
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml application/xml font/woff2;
+
+    # API: заголовки безопасности выставляет само приложение.
+    location /api/ {
+        proxy_pass http://crm_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_request_buffering off;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 1800s;
+        proxy_read_timeout 1800s;
+    }
+
+    # Уведомления в реальном времени (WebSocket).
+    location /socket.io/ {
+        proxy_pass http://crm_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $crm_connection_upgrade;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # Файлы сборки с хешем в имени не меняются — кешируем на год.
+    location /assets/ {
+        include __SNIPPET__;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+        access_log off;
+    }
+
+    # Одностраничное приложение: неизвестные пути отдают index.html без кеша.
+    location / {
+        include __SNIPPET__;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}

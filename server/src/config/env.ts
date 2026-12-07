@@ -21,7 +21,29 @@ const schema = z.object({
   ADMIN_PASSWORD: z.string().min(8).optional(),
 });
 
-const parsed = schema.safeParse(process.env);
+/** Значения из .env.example, с которыми нельзя запускаться в production. */
+const PLACEHOLDER = /^change-me/i;
+
+const productionSchema = schema.superRefine((value, ctx) => {
+  if (value.NODE_ENV !== 'production') return;
+  const issue = (key: string, message: string) =>
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message });
+
+  if (!process.env.CLIENT_URL) {
+    issue('CLIENT_URL', 'укажите адрес сайта, например https://crm.example.ru');
+  }
+  if (PLACEHOLDER.test(value.JWT_ACCESS_SECRET)) {
+    issue('JWT_ACCESS_SECRET', 'замените значение из примера на случайную строку');
+  }
+  if (value.ADMIN_PASSWORD && PLACEHOLDER.test(value.ADMIN_PASSWORD)) {
+    issue('ADMIN_PASSWORD', 'замените пароль из примера на свой');
+  }
+  if (!path.isAbsolute(value.DATABASE_PATH) || !path.isAbsolute(value.UPLOAD_DIR)) {
+    issue('DATABASE_PATH', 'в production укажите абсолютные пути DATABASE_PATH и UPLOAD_DIR');
+  }
+});
+
+const parsed = productionSchema.safeParse(process.env);
 
 if (!parsed.success) {
   const lines = parsed.error.issues.map((issue) => `  • ${issue.path.join('.')}: ${issue.message}`);

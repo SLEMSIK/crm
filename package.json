@@ -16,6 +16,7 @@
     "build": "npm run build -w server && npm run build -w client",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
     "lint": "eslint .",
+    "test": "npm run test -w server",
     "format": "prettier --write .",
     "seed": "npm run seed -w server",
     "db:generate": "npm run db:generate -w server"

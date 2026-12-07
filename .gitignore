@@ -19,8 +19,8 @@ build/
 
 # Environment
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # React (Create React App)
 .eslintcache
@@ -48,3 +48,27 @@ Icon
 .VolumeIcon.icns
 .com.apple.timemachine.donotpresent
 .claude
+
+# Данные приложения: база SQLite, загруженные файлы, резервные копии
+data/
+uploads/
+backups/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+
+# Логи
+*.log
+logs/
+
+# Сертификаты и ключи
+*.pem
+*.key
+*.crt
+*.p12
+
+# Служебное
+*.tsbuildinfo
+.idea/
+*.swp

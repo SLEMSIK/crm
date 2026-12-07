@@ -1,0 +1,28 @@
+[Unit]
+Description=CRM — сервер приложения
+After=network.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=__APP_DIR__/server
+EnvironmentFile=__ENV_FILE__
+ExecStart=/usr/bin/node --import tsx src/index.ts
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=crm
+
+# Ограничения: сервис пишет только в каталог данных.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=__DATA_DIR__
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

@@ -9,7 +9,9 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "seed": "tsx --env-file-if-exists=../.env src/scripts/seed.ts",
-    "db:generate": "drizzle-kit generate"
+    "seed:load": "tsx --env-file-if-exists=../.env src/scripts/seed-load.ts",
+    "db:generate": "drizzle-kit generate",
+    "test": "vitest run"
   },
   "dependencies": {
     "@crm/shared": "^0.1.0",
@@ -41,8 +43,11 @@
     "@types/multer": "^2.3.0",
     "@types/node": "^20.19.43",
     "@types/sanitize-html": "^2.16.2",
+    "@types/supertest": "^7.2.1",
     "drizzle-kit": "^0.31.11",
     "pino-pretty": "^13.2.0",
-    "tsx": "^4.23.15"
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "vitest": "^4.1.12"
   }
 }

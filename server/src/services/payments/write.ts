@@ -3,7 +3,6 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   CLOSING_DOC_TYPE_LABELS,
   PAYMENT_STATUS_LABELS,
-  VAT_MODE_LABELS,
   computeVat,
   formatMoney,
   formatPaymentNumber,
@@ -33,7 +32,6 @@ import {
 } from '../../db/schema';
 import { badRequest, forbidden, notFound } from '../../lib/errors';
 import { audit } from '../audit';
-import { getSettings } from '../settings';
 import { formatEventTime } from '../calendar/write';
 import { findCounterparty } from '../counterparties';
 import { deleteFile, findFile } from '../files';
@@ -99,17 +97,6 @@ function displayName(payment: PaymentRow): string {
 
 // ───── Создание ─────
 
-/** Валюта и ставка НДС должны быть разрешены в настройках системы. null — не проверять. */
-function assertMoneyAllowed(currency: PaymentRow['currency'] | null, vatRate: number | null): void {
-  const allowed = getSettings().payments;
-  if (currency && !allowed.currencies.includes(currency)) {
-    throw badRequest('Эта валюта отключена в настройках', { currency: 'Валюта недоступна' });
-  }
-  if (vatRate !== null && !allowed.vatRates.includes(vatRate)) {
-    throw badRequest('Такой ставки НДС нет в настройках', { vatRate: 'Ставка недоступна' });
-  }
-}
-
 export function createPayment(actor: UserRow, input: CreateData, req?: Request): string {
   const counterparty = resolveCounterparty(input.counterpartyId);
   const invoice = ownFreshFile(actor, input.invoiceFileId, 'invoiceFileId');
@@ -118,9 +105,8 @@ export function createPayment(actor: UserRow, input: CreateData, req?: Request):
     docType: doc.docType,
   }));
 
-  assertMoneyAllowed(input.currency, input.vatMode === 'none' ? null : input.vatRate);
+  // Заявки создаются в рублях и без НДС: итог равен сумме.
   const amount = toMinor(input.amount);
-  const { vat, total } = computeVat(amount, input.vatMode, input.vatRate);
   const name = counterparty?.name ?? input.counterpartyName;
   const now = new Date();
 
@@ -140,11 +126,10 @@ export function createPayment(actor: UserRow, input: CreateData, req?: Request):
         desiredPaymentDate: dateOnly(input.desiredPaymentDate),
         payBefore: dateOnly(input.payBefore),
         amount,
-        currency: input.currency,
-        vatMode: input.vatMode,
-        vatRate: input.vatRate,
-        vatAmount: vat,
-        total,
+        currency: 'RUB',
+        vatMode: 'none',
+        vatAmount: 0,
+        total: amount,
         comment: input.comment,
         searchText: buildPaymentSearch(seq, name, counterparty?.inn ?? '', input.comment),
         status: 'approval',
@@ -219,14 +204,8 @@ export async function updatePayment(
       : resolveCounterparty(counterpartyId);
 
   const amount = patch.amount === undefined ? row.amount : toMinor(patch.amount);
-  const vatMode = patch.vatMode ?? row.vatMode;
-  const vatRate = patch.vatRate ?? row.vatRate;
-  const currency = patch.currency ?? row.currency;
-  // Уже сохранённые валюта и ставка остаются допустимыми, даже если их убрали из настроек.
-  assertMoneyAllowed(
-    currency === row.currency ? null : currency,
-    vatMode === 'none' || vatRate === row.vatRate ? null : vatRate,
-  );
+  // Валюта и НДС не редактируются: у старых заявок остаются такими, какими были сохранены.
+  const { currency, vatMode, vatRate } = row;
   const { vat, total } = computeVat(amount, vatMode, vatRate);
   const desiredPaymentDate =
     patch.desiredPaymentDate === undefined
@@ -246,13 +225,6 @@ export async function updatePayment(
     'amount',
     formatMoney(fromMinor(row.amount), row.currency),
     formatMoney(fromMinor(amount), currency),
-  );
-  track(
-    'vat',
-    row.vatMode === 'none'
-      ? VAT_MODE_LABELS.none
-      : `${VAT_MODE_LABELS[row.vatMode]} ${row.vatRate}%`,
-    vatMode === 'none' ? VAT_MODE_LABELS.none : `${VAT_MODE_LABELS[vatMode]} ${vatRate}%`,
   );
   track(
     'total',
@@ -291,9 +263,6 @@ export async function updatePayment(
       desiredPaymentDate,
       payBefore,
       amount,
-      currency,
-      vatMode,
-      vatRate,
       vatAmount: vat,
       total,
       comment,

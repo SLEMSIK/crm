@@ -1,4 +1,3 @@
-import { useSettings } from '@/hooks/useSettings';
 import { useId, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Download, Eye, PencilLine, Plus, Trash2 } from 'lucide-react';
@@ -6,22 +5,12 @@ import { toast } from 'sonner';
 import {
   CLOSING_DOC_TYPES,
   CLOSING_DOC_TYPE_LABELS,
-  CURRENCIES,
-  CURRENCY_SYMBOLS,
-  VAT_MODES,
-  VAT_MODE_LABELS,
-  computeVat,
-  formatMoney,
-  fromMinor,
-  toMinor,
+  currencySymbol,
   type ClosingDocType,
   type CounterpartyBrief,
-  type Currency,
   type FileDto,
   type PaymentDetail,
   type UpdatePaymentInput,
-  type VatMode,
-  type VatRate,
 } from '@crm/shared';
 import { filesApi } from '@/api';
 import { counterpartyKeys, paymentKeys, paymentsApi } from '@/api/payments';
@@ -43,11 +32,6 @@ import { FileDrop, FilePreviewModal, InlinePreview } from './files';
 import { AmountInput } from './payment-bits';
 import { amountToInput, parseAmountInput } from './payment-meta';
 
-const currencyOption = (currency: Currency) => ({
-  value: currency,
-  label: `${currency} · ${CURRENCY_SYMBOLS[currency]}`,
-});
-const VAT_MODE_OPTIONS = VAT_MODES.map((mode) => ({ value: mode, label: VAT_MODE_LABELS[mode] }));
 const DOC_TYPE_OPTIONS = CLOSING_DOC_TYPES.map((type) => ({
   value: type,
   label: CLOSING_DOC_TYPE_LABELS[type],
@@ -144,21 +128,6 @@ function PaymentForm({
     payment?.payBefore ? new Date(payment.payBefore) : null,
   );
   const [amountText, setAmountText] = useState(amountToInput(payment?.amount ?? null));
-  const paymentSettings = useSettings().payments;
-  const [currency, setCurrency] = useState<Currency>(
-    payment?.currency ?? paymentSettings.currencies[0] ?? 'RUB',
-  );
-  const [vatMode, setVatMode] = useState<VatMode>(payment?.vatMode ?? 'none');
-  const [vatRate, setVatRate] = useState<VatRate>(
-    payment?.vatRate ?? paymentSettings.vatRates.at(-1) ?? 20,
-  );
-  // Валюта и ставка уже сохранённой заявки остаются в списке, даже если их отключили в настройках.
-  const currencyOptions = CURRENCIES.filter(
-    (item) => paymentSettings.currencies.includes(item) || item === currency,
-  ).map(currencyOption);
-  const vatRateOptions = [...new Set([...paymentSettings.vatRates, vatRate])]
-    .sort((a, b) => a - b)
-    .map((rate) => ({ value: String(rate), label: `${String(rate).replace('.', ',')}%` }));
   const [comment, setComment] = useState(payment?.comment ?? '');
   const [scan, setScan] = useState<FileDto | null>(payment?.invoiceScan ?? null);
   const [docs, setDocs] = useState<DraftDoc[]>([]);
@@ -171,7 +140,6 @@ function PaymentForm({
     setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
 
   const amount = parseAmountInput(amountText);
-  const { vat, total } = computeVat(toMinor(amount ?? 0), vatMode, vatRate);
 
   /** Файлы, загруженные в этой форме, удаляются с сервера, если от них отказались. */
   const discardFile = (file: FileDto) => {
@@ -187,9 +155,6 @@ function PaymentForm({
         desiredPaymentDate: desired?.toISOString() ?? null,
         payBefore: payBefore?.toISOString() ?? null,
         amount: amount ?? 0,
-        currency,
-        vatMode,
-        vatRate,
         comment: comment.trim(),
       };
       if (payment) {
@@ -363,63 +328,22 @@ function PaymentForm({
         </Field>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Сумма *" htmlFor={id('amount')} error={errors.amount}>
-          <AmountInput
-            id={id('amount')}
-            value={amountText}
-            placeholder="0,00"
-            aria-invalid={Boolean(errors.amount)}
-            onChange={(next) => {
-              setAmountText(next);
-              clearError('amount');
-            }}
-          />
-        </Field>
-        <Field label="Валюта" htmlFor={id('currency')}>
-          <SimpleSelect
-            id={id('currency')}
-            value={currency}
-            onValueChange={(value) => setCurrency(value as Currency)}
-            options={currencyOptions}
-          />
-        </Field>
-        <Field label="НДС" htmlFor={id('vatMode')}>
-          <SimpleSelect
-            id={id('vatMode')}
-            value={vatMode}
-            onValueChange={(value) => setVatMode(value as VatMode)}
-            options={VAT_MODE_OPTIONS}
-          />
-        </Field>
-        {vatMode !== 'none' && (
-          <Field label="Ставка НДС" htmlFor={id('vatRate')}>
-            <SimpleSelect
-              id={id('vatRate')}
-              value={String(vatRate)}
-              onValueChange={(value) => setVatRate(Number(value) as VatRate)}
-              options={vatRateOptions}
-            />
-          </Field>
-        )}
-      </div>
-
-      <dl
-        aria-live="polite"
-        className="glass-subtle grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl px-4 py-3 text-sm"
+      <Field
+        label={`Сумма, ${currencySymbol(payment?.currency ?? 'RUB')} *`}
+        htmlFor={id('amount')}
+        error={errors.amount}
       >
-        <dt className="text-muted-foreground">
-          Сумма НДС{vatMode !== 'none' ? ` (${vatRate}%)` : ''}
-        </dt>
-        <dd className="text-right tabular-nums">
-          {vatMode === 'none' ? 'Без НДС' : formatMoney(fromMinor(vat), currency)}
-        </dd>
-        <dt className="font-semibold">Итого к оплате</dt>
-        <dd className="text-right text-lg font-bold tabular-nums">
-          {formatMoney(fromMinor(total), currency)}
-        </dd>
-      </dl>
-
+        <AmountInput
+          id={id('amount')}
+          value={amountText}
+          placeholder="0,00"
+          aria-invalid={Boolean(errors.amount)}
+          onChange={(next) => {
+            setAmountText(next);
+            clearError('amount');
+          }}
+        />
+      </Field>
       <div className="flex flex-col gap-1.5">
         <Label>Скан счёта *</Label>
         {scan && ScanIcon ? (

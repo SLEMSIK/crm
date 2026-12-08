@@ -505,7 +505,7 @@ export function getAnalytics(
       .map((row) => row.currency),
   );
   const currencies = CURRENCIES.filter((item) => used.has(item));
-  const currency = query.currency ?? currencies[0] ?? getSettings().payments.currencies[0] ?? 'RUB';
+  const currency = query.currency ?? currencies[0] ?? 'RUB';
 
   const monthRows = db.all<{ month: string; status: PaymentStatus; total: number }>(sql`
     SELECT ${MONTH_SQL('p.created_at')} AS month, p.status AS status, SUM(p.total) AS total

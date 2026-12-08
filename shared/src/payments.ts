@@ -123,14 +123,16 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
 /** Колонки канбана слева направо. */
 export const PAYMENT_BOARD_STATUSES = ['approval', 'payment', 'done'] as const;
 
-export const CURRENCIES = ['RUB', 'USD', 'EUR', 'CNY'] as const;
+/** Заявки ведутся только в рублях. */
+export const CURRENCIES = ['RUB'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export const CURRENCY_SYMBOLS: Record<Currency, string> = {
   RUB: '₽',
-  USD: '$',
-  EUR: '€',
-  CNY: '¥',
 };
+/** Знак валюты; у старых записей в другой валюте — её код. */
+export function currencySymbol(currency: string): string {
+  return (CURRENCY_SYMBOLS as Record<string, string | undefined>)[currency] ?? currency;
+}
 
 export const VAT_MODES = ['none', 'included', 'on_top'] as const;
 export type VatMode = (typeof VAT_MODES)[number];
@@ -139,8 +141,6 @@ export const VAT_MODE_LABELS: Record<VatMode, string> = {
   included: 'НДС включён',
   on_top: 'НДС сверху',
 };
-/** Ставки по умолчанию; действующий список — в настройках системы. */
-export const VAT_RATES = [0, 10, 20] as const;
 export type VatRate = number;
 
 export const CLOSING_DOC_TYPES = ['act', 'invoice_facture', 'upd', 'other'] as const;
@@ -167,7 +167,7 @@ export function formatPaymentNumber(seq: number): string {
 
 // ───── Деньги ─────
 
-/** Рубли (или другая валюта) → копейки. */
+/** Рубли → копейки. */
 export const toMinor = (amount: number) => Math.round(amount * 100);
 export const fromMinor = (minor: number) => minor / 100;
 
@@ -189,7 +189,7 @@ export function computeVat(
 export function formatMoney(amount: number, currency: Currency): string {
   const [whole = '0', fraction = '00'] = Math.abs(amount).toFixed(2).split('.');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return `${amount < 0 ? '−' : ''}${grouped},${fraction} ${CURRENCY_SYMBOLS[currency]}`;
+  return `${amount < 0 ? '−' : ''}${grouped},${fraction} ${currencySymbol(currency)}`;
 }
 
 // ───── Переходы и права ─────
@@ -264,8 +264,6 @@ const amountSchema = z
     'Не больше двух знаков после запятой',
   );
 
-const vatRateSchema = z.number().min(0).max(100);
-
 const closingDocSchema = z.object({
   fileId: idSchema,
   docType: z.enum(CLOSING_DOC_TYPES).default('other'),
@@ -281,9 +279,6 @@ const paymentFields = {
   /** «Оплатить»: дата, когда оплата точно должна быть проведена. */
   payBefore: isoDateSchema.nullable().default(null),
   amount: amountSchema,
-  currency: z.enum(CURRENCIES).default('RUB'),
-  vatMode: z.enum(VAT_MODES).default('none'),
-  vatRate: vatRateSchema.default(20),
   comment: z.string().trim().max(5000, 'Не длиннее 5000 символов').default(''),
 };
 
@@ -313,9 +308,6 @@ export const updatePaymentSchema = z.object({
   desiredPaymentDate: isoDateSchema.nullable().optional(),
   payBefore: isoDateSchema.nullable().optional(),
   amount: amountSchema.optional(),
-  currency: z.enum(CURRENCIES).optional(),
-  vatMode: z.enum(VAT_MODES).optional(),
-  vatRate: vatRateSchema.optional(),
   comment: z.string().trim().max(5000, 'Не длиннее 5000 символов').optional(),
   /** Заменить скан счёта другим загруженным файлом. */
   invoiceFileId: idSchema.optional(),

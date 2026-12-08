@@ -13,10 +13,6 @@ import { queryClient } from '@/lib/queryClient';
 const FALLBACK: ClientSettings = {
   general: DEFAULT_SETTINGS.general,
   tasks: DEFAULT_SETTINGS.tasks,
-  payments: {
-    currencies: DEFAULT_SETTINGS.payments.currencies,
-    vatRates: DEFAULT_SETTINGS.payments.vatRates,
-  },
   files: DEFAULT_SETTINGS.files,
 };
 

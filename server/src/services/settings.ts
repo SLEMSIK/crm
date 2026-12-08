@@ -3,7 +3,6 @@ import type { Request } from 'express';
 import type { z } from 'zod';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
-  CURRENCIES,
   DEFAULT_SETTINGS,
   PRIORITY_COLOR_LABELS,
   SETTINGS_SECTIONS,
@@ -68,10 +67,6 @@ export function getClientSettings(): ClientSettings {
   return {
     general: current.general,
     tasks: current.tasks,
-    payments: {
-      currencies: current.payments.currencies,
-      vatRates: current.payments.vatRates,
-    },
     files: current.files,
   };
 }
@@ -126,8 +121,6 @@ function describe<S extends SettingsSection>(
         v.newRequestRecipients.userIds.length ? userNames(v.newRequestRecipients.userIds) : '',
       ].filter(Boolean);
       return {
-        Валюты: list(v.currencies),
-        'Ставки НДС': list(v.vatRates.map((rate) => `${rate}%`)),
         'Уведомления о новых заявках': list(recipients),
       };
     }
@@ -213,8 +206,6 @@ export async function updateSettings<S extends SettingsSection>(
         newRequestRecipients: 'Выберите хотя бы одного получателя',
       });
     }
-    // Валюты в настройках всегда идут в порядке справочника.
-    after.currencies = CURRENCIES.filter((item) => after.currencies.includes(item));
   }
 
   const was = describe(section, current[section]);

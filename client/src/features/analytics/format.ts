@@ -1,4 +1,4 @@
-import { CURRENCY_SYMBOLS, type Currency } from '@crm/shared';
+import { currencySymbol, type Currency } from '@crm/shared';
 import { fromMoscow, toMoscow } from '@/lib/dates';
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -88,5 +88,5 @@ export function formatCompact(value: number): string {
 
 /** Сумма без копеек для подсказок и подписей: «1 250 000 ₽». */
 export function formatAmount(value: number, currency: Currency): string {
-  return `${Math.round(value).toLocaleString('ru-RU')} ${CURRENCY_SYMBOLS[currency]}`;
+  return `${Math.round(value).toLocaleString('ru-RU')} ${currencySymbol(currency)}`;
 }

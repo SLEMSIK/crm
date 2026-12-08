@@ -242,16 +242,15 @@ function CardBody({ payment, onDeleted }: { payment: PaymentDetail; onDeleted: (
           <Row label="Сумма">
             <span className="tabular-nums">{formatMoney(payment.amount, payment.currency)}</span>
           </Row>
-          <Row label="НДС">
-            {payment.vatMode === 'none' ? (
-              VAT_MODE_LABELS.none
-            ) : (
+          {/* НДС больше не выбирается; строка остаётся только у старых заявок с НДС. */}
+          {payment.vatMode !== 'none' && (
+            <Row label="НДС">
               <span className="tabular-nums">
                 {VAT_MODE_LABELS[payment.vatMode]}, {payment.vatRate}% —{' '}
                 {formatMoney(payment.vatAmount, payment.currency)}
               </span>
-            )}
-          </Row>
+            </Row>
+          )}
           <Row label="Итого к оплате">
             <span className="text-xl font-bold tabular-nums tracking-tight">
               {formatMoney(payment.total, payment.currency)}

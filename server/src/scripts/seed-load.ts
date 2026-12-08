@@ -9,7 +9,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import type { Currency, PaymentStatus, Role, TaskPriority, TaskStatus } from '@crm/shared';
+import type { PaymentStatus, Role, TaskPriority, TaskStatus } from '@crm/shared';
 import { env } from '../config/env';
 import { closeDatabase, db, runMigrations, sqlite } from '../db';
 import {
@@ -87,7 +87,6 @@ const PAYMENT_STATUS_MIX: readonly PaymentStatus[] = [
   'done',
   'rejected',
 ];
-const CURRENCY_MIX: readonly Currency[] = ['RUB', 'RUB', 'RUB', 'RUB', 'USD', 'EUR'];
 
 /** Вставка порциями: у SQLite ограничено число параметров в одном запросе. */
 function insertChunks<T>(rows: T[], size: number, insert: (chunk: T[]) => void): void {
@@ -213,7 +212,7 @@ for (let index = 0; index < COUNTS.payments; index += 1) {
     counterpartyName: counterparty.name,
     payBefore: new Date(created + int(3, 20) * DAY),
     amount,
-    currency: pick(CURRENCY_MIX),
+    currency: 'RUB',
     total: amount,
     comment: `${PREFIX} оплата по счёту`,
     searchText: `${number} ${counterparty.name}`.toLowerCase(),

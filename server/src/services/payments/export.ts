@@ -1,7 +1,6 @@
 import ExcelJS from 'exceljs';
 import {
   PAYMENT_STATUS_LABELS,
-  VAT_MODE_LABELS,
   fullName,
   moscowParts,
   type PaymentListQuery,
@@ -29,11 +28,7 @@ export async function exportPayments(user: UserRow, query: PaymentListQuery): Pr
     { header: 'Отдел', key: 'department', width: 22 },
     { header: 'Контрагент', key: 'counterparty', width: 36 },
     { header: 'ИНН', key: 'inn', width: 14 },
-    { header: 'Сумма', key: 'amount', width: 16 },
-    { header: 'Валюта', key: 'currency', width: 9 },
-    { header: 'НДС', key: 'vat', width: 18 },
-    { header: 'Сумма НДС', key: 'vatAmount', width: 14 },
-    { header: 'Итого', key: 'total', width: 16 },
+    { header: 'Сумма, ₽', key: 'amount', width: 16 },
     { header: 'Желаемая дата оплаты', key: 'desired', width: 16 },
     { header: 'Оплатить', key: 'payBefore', width: 14 },
     { header: 'Статус', key: 'status', width: 28 },
@@ -53,14 +48,7 @@ export async function exportPayments(user: UserRow, query: PaymentListQuery): Pr
       department: item.departmentName ?? '',
       counterparty: item.counterpartyName,
       inn: item.counterparty?.inn ?? '',
-      amount: item.amount,
-      currency: item.currency,
-      vat:
-        item.vatMode === 'none'
-          ? VAT_MODE_LABELS.none
-          : `${VAT_MODE_LABELS[item.vatMode]} ${item.vatRate}%`,
-      vatAmount: item.vatAmount,
-      total: item.total,
+      amount: item.total,
       desired: showDate(item.desiredPaymentDate),
       payBefore: showDate(item.payBefore),
       status: PAYMENT_STATUS_LABELS[item.status],
@@ -70,9 +58,7 @@ export async function exportPayments(user: UserRow, query: PaymentListQuery): Pr
       comment: item.comment,
     });
   }
-  for (const key of ['amount', 'vatAmount', 'total']) {
-    sheet.getColumn(key).numFmt = '#,##0.00';
-  }
+  sheet.getColumn('amount').numFmt = '#,##0.00';
 
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }

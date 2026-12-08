@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_SIZE_MB, TIMEZONE } from './constants';
-import { CURRENCIES, type Currency } from './payments';
 import { idSchema, paginationSchema } from './schemas';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, type TaskPriority } from './tasks';
 import type { IsoDate, NotificationDto, UserBrief } from './types';
@@ -328,9 +327,6 @@ export interface SystemSettings {
     workDays: number[];
   };
   payments: {
-    currencies: Currency[];
-    /** Ставки НДС в процентах. */
-    vatRates: number[];
     /** Кому слать уведомления о новых заявках. */
     newRequestRecipients: {
       departmentHead: boolean;
@@ -363,8 +359,6 @@ export const DEFAULT_SETTINGS: SystemSettings = {
     workDays: [1, 2, 3, 4, 5],
   },
   payments: {
-    currencies: [...CURRENCIES],
-    vatRates: [0, 10, 20],
     newRequestRecipients: { departmentHead: true, admins: true, userIds: [] },
   },
   files: { maxSizeMb: MAX_FILE_SIZE_MB, allowedExtensions: [...ALLOWED_FILE_EXTENSIONS] },
@@ -401,21 +395,6 @@ export const settingsSchemas = {
       .transform(uniqueSorted),
   }),
   payments: z.object({
-    currencies: z
-      .array(z.enum(CURRENCIES))
-      .min(1, 'Оставьте хотя бы одну валюту')
-      .transform((values) => CURRENCIES.filter((item) => values.includes(item))),
-    vatRates: z
-      .array(
-        z
-          .number()
-          .min(0)
-          .max(100)
-          .refine((value) => Number.isInteger(value * 10), 'Не больше одного знака после запятой'),
-      )
-      .min(1, 'Оставьте хотя бы одну ставку')
-      .max(10)
-      .transform(uniqueSorted),
     newRequestRecipients: z.object({
       departmentHead: z.boolean(),
       admins: z.boolean(),
@@ -443,7 +422,6 @@ export const settingsSchemas = {
 export interface ClientSettings {
   general: SystemSettings['general'];
   tasks: SystemSettings['tasks'];
-  payments: Pick<SystemSettings['payments'], 'currencies' | 'vatRates'>;
   files: SystemSettings['files'];
 }
 

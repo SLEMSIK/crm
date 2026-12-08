@@ -1,6 +1,7 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 import {
   ArrowRight,
+  CopyPlus,
   Ellipsis,
   Link2,
   ListChecks,
@@ -24,12 +25,14 @@ import { cn } from '@/lib/utils';
 import { requestStatusChange } from './task-actions';
 import { DeadlineChip } from './task-bits';
 import { PRIORITY_BAR_CLASS } from './task-meta';
+import { useTaskUi } from './task-ui-store';
 import { copyTaskLink } from './views/task-nav';
 
 const MAX_ASSIGNEES = 3;
 
 /** Меню «…» с быстрыми действиями: смена статуса по правам и копирование ссылки. */
 export function TaskQuickMenu({ task, className }: { task: TaskListItem; className?: string }) {
+  const openCreate = useTaskUi((state) => state.openCreate);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -57,6 +60,10 @@ export function TaskQuickMenu({ task, className }: { task: TaskListItem; classNa
           </DropdownMenuItem>
         ))}
         {task.permissions.transitions.length > 0 && <DropdownMenuSeparator />}
+        <DropdownMenuItem onSelect={() => openCreate({ templateId: task.id })}>
+          <CopyPlus aria-hidden />
+          Создать по образцу
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void copyTaskLink(task.id)}>
           <Link2 aria-hidden />
           Копировать ссылку

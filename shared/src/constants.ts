@@ -8,12 +8,14 @@ export const ROLE_LABELS: Record<Role, string> = {
   warehouse: 'Сотрудник склада',
 };
 
-export const USER_STATUSES = ['active', 'blocked'] as const;
+/** deleted — удалён администратором: войти нельзя, в списках не виден, в истории остаётся. */
+export const USER_STATUSES = ['active', 'blocked', 'deleted'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
 export const USER_STATUS_LABELS: Record<UserStatus, string> = {
   active: 'Активен',
   blocked: 'Заблокирован',
+  deleted: 'Удалён',
 };
 
 export const THEMES = ['light', 'dark', 'system'] as const;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, KeyRound, Lock, LockOpen, Pencil, Search, SearchX } from 'lucide-react';
+import { Ellipsis, KeyRound, Lock, LockOpen, Pencil, Search, SearchX, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import {
@@ -49,12 +49,15 @@ const NONE = 'none';
 
 const roleOptions = ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }));
 
+/** Удалённые пользователи в списке не показываются, поэтому в фильтре их нет. */
+const LIST_STATUSES = USER_STATUSES.filter((status) => status !== 'deleted');
+
 function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
 }
 
 function isStatus(value: string): value is UserStatus {
-  return (USER_STATUSES as readonly string[]).includes(value);
+  return (LIST_STATUSES as readonly string[]).includes(value);
 }
 
 export function UsersTab() {
@@ -68,6 +71,7 @@ export function UsersTab() {
   const [editing, setEditing] = useState<UserDto | null>(null);
   const [resetting, setResetting] = useState<UserDto | null>(null);
   const [blocking, setBlocking] = useState<UserDto | null>(null);
+  const [deleting, setDeleting] = useState<UserDto | null>(null);
   const debouncedSearch = useDebounce(search.trim());
 
   const departments = useQuery({ queryKey: queryKeys.departments, queryFn: departmentsApi.list });
@@ -105,6 +109,16 @@ export function UsersTab() {
       );
     },
     onError: (error) => toast.error(getErrorMessage(error, 'Не удалось изменить статус')),
+  });
+
+  const remove = useMutation({
+    mutationFn: (user: UserDto) => usersApi.remove(user.id),
+    onSuccess: (_result, user) => {
+      invalidate();
+      setDeleting(null);
+      toast.success(`${fullName(user) || user.email}: пользователь удалён`);
+    },
+    onError: (error) => toast.error(getErrorMessage(error, 'Не удалось удалить пользователя')),
   });
 
   const filterChanged = <T,>(setter: (value: T) => void) => {
@@ -153,7 +167,7 @@ export function UsersTab() {
           onValueChange={filterChanged(setStatus)}
           options={[
             { value: ALL, label: 'Любой статус' },
-            ...USER_STATUSES.map((value) => ({ value, label: USER_STATUS_LABELS[value] })),
+            ...LIST_STATUSES.map((value) => ({ value, label: USER_STATUS_LABELS[value] })),
           ]}
         />
       </div>
@@ -254,6 +268,10 @@ export function UsersTab() {
                                     Разблокировать
                                   </DropdownMenuItem>
                                 )}
+                                <DropdownMenuItem destructive onSelect={() => setDeleting(user)}>
+                                  <Trash2 aria-hidden />
+                                  Удалить
+                                </DropdownMenuItem>
                               </>
                             )}
                           </DropdownMenuContent>
@@ -302,6 +320,24 @@ export function UsersTab() {
         loading={toggleBlock.isPending}
         onConfirm={() => {
           if (blocking) toggleBlock.mutate(blocking);
+        }}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        title="Удалить пользователя?"
+        description={
+          deleting
+            ? `${fullName(deleting) || deleting.email} потеряет доступ и исчезнет из списков сотрудников. Его задачи, заявки и записи в журнале сохранятся. Восстановить учётную запись нельзя — только пригласить заново.`
+            : undefined
+        }
+        confirmLabel="Удалить"
+        destructive
+        loading={remove.isPending}
+        onConfirm={() => {
+          if (deleting) remove.mutate(deleting);
         }}
       />
     </>

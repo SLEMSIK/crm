@@ -80,6 +80,8 @@ export const usersApi = {
   update: (id: string, input: UpdateUserInput) => patch<UserDto>(`/users/${id}`, input),
   block: (id: string) => post<UserDto>(`/users/${id}/block`),
   unblock: (id: string) => post<UserDto>(`/users/${id}/unblock`),
+  /** Удаление без возможности восстановления; email освобождается. */
+  remove: (id: string) => del(`/users/${id}`),
   resetPassword: (id: string, password: string) =>
     post<void>(`/users/${id}/reset-password`, { password }),
 };

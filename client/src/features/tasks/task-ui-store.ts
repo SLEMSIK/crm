@@ -5,6 +5,8 @@ export interface TaskFormDefaults {
   deadline?: string | null;
   parentId?: string;
   title?: string;
+  /** Задача-образец: форма создания откроется с её полями. */
+  templateId?: string;
 }
 
 export type TaskFormState =

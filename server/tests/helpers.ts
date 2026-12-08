@@ -34,7 +34,7 @@ export interface World {
 
 export const ADMIN_EMAIL = 'admin@test.local';
 export const ADMIN_PASSWORD = 'Admin-test-2026';
-const USER_PASSWORD = 'Test-pass-2026';
+export const USER_PASSWORD = 'Test-pass-2026';
 
 /** Минимальный корректный PDF. */
 export const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');

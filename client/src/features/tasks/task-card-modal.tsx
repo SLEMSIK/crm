@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronLeft,
   ChevronRight,
+  CopyPlus,
   CornerLeftUp,
   Link2,
   MoreHorizontal,
@@ -247,6 +248,7 @@ function CardBody({ task }: { task: TaskDetail }) {
 export function TaskCardModal({ taskId, onClose, onPrev, onNext }: TaskCardModalProps) {
   const queryClient = useQueryClient();
   const openEdit = useTaskUi((state) => state.openEdit);
+  const openCreate = useTaskUi((state) => state.openCreate);
   const contentRef = useRef<HTMLDivElement>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -384,6 +386,10 @@ export function TaskCardModal({ taskId, onClose, onPrev, onNext }: TaskCardModal
                           Редактировать
                         </DropdownMenuItem>
                       )}
+                      <DropdownMenuItem onSelect={() => openCreate({ templateId: task.id })}>
+                        <CopyPlus aria-hidden />
+                        Создать по образцу
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={copyLink}>
                         <Link2 aria-hidden />
                         Скопировать ссылку

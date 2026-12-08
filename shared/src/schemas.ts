@@ -74,7 +74,8 @@ export type InviteListQuery = z.infer<typeof inviteListQuerySchema>;
 export const userListQuerySchema = paginationSchema.extend({
   role: z.enum(ROLES).optional(),
   departmentId: z.union([idSchema, z.literal('none')]).optional(),
-  status: z.enum(USER_STATUSES).optional(),
+  /** Удалённые пользователи в списке не показываются. */
+  status: z.enum(USER_STATUSES).exclude(['deleted']).optional(),
 });
 export type UserListQuery = z.infer<typeof userListQuerySchema>;
 

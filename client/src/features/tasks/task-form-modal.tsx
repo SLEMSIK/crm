@@ -54,7 +54,35 @@ interface FormValues {
   attachments: FileDto[];
 }
 
-function initialValues(userId: string, defaults: TaskFormDefaults, task?: TaskDetail): FormValues {
+function initialValues(
+  userId: string,
+  defaults: TaskFormDefaults,
+  task?: TaskDetail,
+  template?: TaskDetail,
+): FormValues {
+  // Создание по образцу: содержание и участники берутся из задачи-образца,
+  // сроки, вложения и история — нет. Постановщиком становится текущий пользователь.
+  if (template) {
+    return {
+      title: template.title,
+      description: template.description,
+      creatorId: userId,
+      assigneeIds: template.assignees.map((user) => user.id),
+      observerIds: template.observers.map((user) => user.id),
+      deadline: null,
+      startDate: null,
+      priority: template.priority,
+      checklist: template.checklist.map((item) => item.text),
+      estimateHours: template.estimateMinutes
+        ? String(Math.floor(template.estimateMinutes / 60))
+        : '',
+      estimateMinutes: template.estimateMinutes ? String(template.estimateMinutes % 60) : '',
+      recurring: false,
+      recurrence: defaultRecurrence(),
+      parent: template.parent,
+      attachments: [],
+    };
+  }
   if (task) {
     return {
       title: task.title,
@@ -197,11 +225,13 @@ function ParentPicker({
 function TaskForm({
   state,
   task,
+  template,
   parentTitle,
   onClose,
 }: {
   state: TaskFormState;
   task?: TaskDetail;
+  template?: TaskDetail;
   parentTitle?: string;
   onClose: () => void;
 }) {
@@ -214,7 +244,7 @@ function TaskForm({
   const defaults = state.mode === 'create' ? state.defaults : {};
 
   const [values, setValues] = useState<FormValues>(() => {
-    const initial = initialValues(user.id, defaults, task);
+    const initial = initialValues(user.id, defaults, task, template);
     if (!task && defaults.parentId) {
       initial.parent = { id: defaults.parentId, title: parentTitle ?? 'Родительская задача' };
     }
@@ -224,7 +254,8 @@ function TaskForm({
   const [rootError, setRootError] = useState<string | null>(null);
   const [extraOpen, setExtraOpen] = useState(
     Boolean(defaults.parentId) ||
-      Boolean(task && (task.startDate || task.estimateMinutes || task.parent)),
+      Boolean(task && (task.startDate || task.estimateMinutes || task.parent)) ||
+      Boolean(template && (template.estimateMinutes || template.parent)),
   );
   const [checklistDraft, setChecklistDraft] = useState('');
 
@@ -634,12 +665,15 @@ function TaskForm({
 export function TaskFormModal({ state, onClose }: { state: TaskFormState; onClose: () => void }) {
   const editId = state.mode === 'edit' ? state.taskId : null;
   const parentId = state.mode === 'create' ? state.defaults.parentId : undefined;
+  const templateId = state.mode === 'create' ? (state.defaults.templateId ?? null) : null;
+  /** Задача, которую нужно загрузить перед показом формы: редактируемая или образец. */
+  const sourceId = editId ?? templateId;
   const queryClient = useQueryClient();
 
   const taskQuery = useQuery({
-    queryKey: taskKeys.detail(editId ?? ''),
-    queryFn: () => tasksApi.get(editId ?? ''),
-    enabled: Boolean(editId),
+    queryKey: taskKeys.detail(sourceId ?? ''),
+    queryFn: () => tasksApi.get(sourceId ?? ''),
+    enabled: Boolean(sourceId),
   });
 
   // Название родителя берём из кэша карточки, если она открыта.
@@ -647,14 +681,14 @@ export function TaskFormModal({ state, onClose }: { state: TaskFormState; onClos
     ? queryClient.getQueryData<TaskDetail>(taskKeys.detail(parentId))?.title
     : undefined;
 
-  if (editId && !taskQuery.data) {
+  if (sourceId && !taskQuery.data) {
     return (
       <Modal
         open
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
-        title="Редактирование задачи"
+        title={editId ? 'Редактирование задачи' : 'Новая задача'}
         size="lg"
       >
         {taskQuery.isError ? (
@@ -676,7 +710,8 @@ export function TaskFormModal({ state, onClose }: { state: TaskFormState; onClos
     <TaskForm
       key={state.key}
       state={state}
-      task={taskQuery.data}
+      task={editId ? taskQuery.data : undefined}
+      template={templateId ? taskQuery.data : undefined}
       parentTitle={parentTitle}
       onClose={onClose}
     />

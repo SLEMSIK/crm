@@ -10,15 +10,16 @@ import {
   type Paginated,
   type UserDto,
 } from '@crm/shared';
-import { db } from '../db';
-import { departments, users, type UserRow } from '../db/schema';
-import { hashPassword } from '../lib/crypto';
+import { db, sqlite } from '../db';
+import { departments, notifications, users, type UserRow } from '../db/schema';
+import { hashPassword, randomToken } from '../lib/crypto';
 import { findUserWithDepartment, likePattern, selectUsers, toUserDto } from '../lib/dto';
 import { badRequest, conflict, notFound, parse } from '../lib/errors';
 import { currentUser } from '../middleware/auth';
 import { disconnectUser, emitToUser, moveUserDepartment, moveUserRole } from '../realtime/io';
 import { audit, diffChanges } from '../services/audit';
 import { revokeUserSessions } from '../services/sessions';
+import { stopTimer } from '../services/time';
 
 /** Управление пользователями. Подключается только для admin (users.manage). */
 export const usersRouter = Router();
@@ -26,7 +27,7 @@ export const usersRouter = Router();
 function loadUser(req: Request): UserRow {
   const id = parse(idSchema, req.params.id);
   const user = db.select().from(users).where(eq(users.id, id)).get();
-  if (!user) throw notFound('Пользователь не найден');
+  if (!user || user.status === 'deleted') throw notFound('Пользователь не найден');
   return user;
 }
 
@@ -51,7 +52,7 @@ function assertNotLastAdmin(user: UserRow): void {
 usersRouter.get('/', (req, res) => {
   const query = parse(userListQuerySchema, req.query);
 
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [ne(users.status, 'deleted')];
   if (query.search) {
     conditions.push(sql`${users.searchText} LIKE ${likePattern(query.search)} ESCAPE '\\'`);
   }
@@ -59,7 +60,7 @@ usersRouter.get('/', (req, res) => {
   if (query.status) conditions.push(eq(users.status, query.status));
   if (query.departmentId === 'none') conditions.push(isNull(users.departmentId));
   else if (query.departmentId) conditions.push(eq(users.departmentId, query.departmentId));
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
 
   const total = db.select({ value: count() }).from(users).where(where).get()?.value ?? 0;
   const rows = selectUsers()
@@ -189,6 +190,54 @@ usersRouter.post('/:id/unblock', (req, res) => {
   });
 
   res.json(respondWithUser(user.id));
+});
+
+/**
+ * Удаление пользователя. Запись не стирается: на неё ссылаются задачи, заявки и журнал.
+ * Пользователь теряет вход, исчезает из списков и выборов, а его email освобождается
+ * для нового приглашения. Действие необратимо.
+ */
+usersRouter.delete('/:id', async (req, res) => {
+  const user = loadUser(req);
+  if (user.id === currentUser(req).id) throw badRequest('Нельзя удалить самого себя');
+  assertNotLastAdmin(user);
+
+  stopTimer(user);
+  // Случайный пароль: даже при ошибке в проверках статуса войти под записью нельзя.
+  const passwordHash = await hashPassword(randomToken(24));
+  const releasedEmail = `deleted-${user.id.slice(0, 8)}-${Date.now().toString(36)}@deleted.invalid`;
+
+  sqlite.transaction(() => {
+    db.update(users)
+      .set({
+        status: 'deleted',
+        email: releasedEmail,
+        passwordHash,
+        phone: '',
+        avatarFileId: null,
+        departmentId: null,
+        mustChangePassword: false,
+        notificationPrefs: null,
+      })
+      .where(eq(users.id, user.id))
+      .run();
+    db.update(departments).set({ headId: null }).where(eq(departments.headId, user.id)).run();
+    db.delete(notifications).where(eq(notifications.userId, user.id)).run();
+  })();
+
+  revokeUserSessions(user.id);
+  disconnectUser(user.id, 'Ваша учётная запись удалена администратором');
+
+  audit({
+    req,
+    action: 'delete',
+    entityType: 'user',
+    entityId: user.id,
+    summary: `Удалён пользователь ${user.email}`,
+    changes: { status: { from: user.status, to: 'deleted' } },
+  });
+
+  res.status(204).end();
 });
 
 usersRouter.post('/:id/reset-password', async (req, res) => {

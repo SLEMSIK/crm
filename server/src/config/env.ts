@@ -5,6 +5,8 @@ import { MAX_FILE_SIZE_MB } from '@crm/shared';
 /** Корень монорепозитория: относительные пути из .env считаются от него. */
 export const ROOT_DIR = path.resolve(import.meta.dirname, '../../..');
 
+const emptyAsUnset = (value: unknown) => (value === '' ? undefined : value);
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   HOST: z.string().default('127.0.0.1'),
@@ -17,8 +19,9 @@ const schema = z.object({
   ACCESS_TOKEN_TTL_MIN: z.coerce.number().int().min(1).max(120).default(15),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(12),
-  ADMIN_EMAIL: z.string().email().optional(),
-  ADMIN_PASSWORD: z.string().min(8).optional(),
+  // Пустое значение (строка осталась в файле без пароля) — то же, что переменная не задана.
+  ADMIN_EMAIL: z.preprocess(emptyAsUnset, z.string().email().optional()),
+  ADMIN_PASSWORD: z.preprocess(emptyAsUnset, z.string().min(8).optional()),
 });
 
 /** Значения из .env.example, с которыми нельзя запускаться в production. */

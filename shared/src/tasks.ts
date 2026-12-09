@@ -11,6 +11,7 @@ import {
   startOfMoscowDay,
   startOfMoscowWeek,
 } from './time';
+import type { MessageReaction } from './messenger';
 import type { FileDto, IsoDate, UserBrief } from './types';
 
 // ───── Справочники ─────
@@ -643,6 +644,8 @@ export interface CommentDto {
   parentId: string | null;
   body: RichTextDto;
   attachments: FileDto[];
+  /** Реакции: по одной записи на эмодзи, внутри — кто поставил. */
+  reactions: MessageReaction[];
   createdAt: IsoDate;
   editedAt: IsoDate | null;
   /** Удалённый комментарий остаётся в ленте пустой заглушкой, если на него есть ответы. */

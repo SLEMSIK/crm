@@ -1,10 +1,13 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import sheetUrl from '@/assets/emoji/twitter-64.png';
 
 interface PickerProps {
   data: unknown;
   i18n: unknown;
+  set: 'twitter';
+  getSpritesheetURL: () => string;
   locale: string;
   theme: 'light' | 'dark';
   previewPosition: 'none';
@@ -23,11 +26,15 @@ interface Loaded {
 
 let cache: Promise<Loaded> | null = null;
 
-/** Набор эмодзи тяжёлый — грузится только при первом открытии. */
+/**
+ * Набор эмодзи тяжёлый — грузится только при первом открытии.
+ * Картинки берутся из своего листа (Twemoji), а не из системного шрифта:
+ * так набор выглядит одинаково и не пустеет там, где в системе нет цветных эмодзи.
+ */
 function loadPicker(): Promise<Loaded> {
   cache ??= Promise.all([
     import('@emoji-mart/react'),
-    import('@emoji-mart/data'),
+    import('@emoji-mart/data/sets/15/twitter.json'),
     import('@emoji-mart/data/i18n/ru.json'),
   ])
     .then(([picker, data, i18n]) => ({
@@ -89,6 +96,8 @@ export function EmojiPicker({ onSelect, children, side = 'top', align = 'end' }:
           <loaded.Picker
             data={loaded.data}
             i18n={loaded.i18n}
+            set="twitter"
+            getSpritesheetURL={() => sheetUrl}
             locale="ru"
             theme={dark ? 'dark' : 'light'}
             previewPosition="none"

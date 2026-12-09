@@ -1,10 +1,17 @@
 import type { Request } from 'express';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { SOCKET_EVENTS, type CommentDto, type TaskChangedEvent } from '@crm/shared';
+import {
+  fullName,
+  SOCKET_EVENTS,
+  type CommentDto,
+  type MessageReaction,
+  type TaskChangedEvent,
+} from '@crm/shared';
 import type { z } from 'zod';
 import type { commentCreateSchema, RichTextInput } from '@crm/shared';
 import { db } from '../db';
 import {
+  commentReactions,
   comments,
   entityReads,
   files,
@@ -50,12 +57,38 @@ function attachmentsOf(commentIds: string[]): Map<string, FileRow[]> {
   return result;
 }
 
+const MAX_REACTIONS = 20;
+
+function reactionsOf(commentIds: string[]): Map<string, MessageReaction[]> {
+  const result = new Map<string, MessageReaction[]>();
+  if (commentIds.length === 0) return result;
+  const rows = db
+    .select({ reaction: commentReactions, user: users })
+    .from(commentReactions)
+    .innerJoin(users, eq(commentReactions.userId, users.id))
+    .where(inArray(commentReactions.commentId, commentIds))
+    .orderBy(asc(commentReactions.createdAt))
+    .all();
+  for (const { reaction, user } of rows) {
+    const list = result.get(reaction.commentId) ?? [];
+    let entry = list.find((item) => item.emoji === reaction.emoji);
+    if (!entry) {
+      entry = { emoji: reaction.emoji, users: [] };
+      list.push(entry);
+    }
+    entry.users.push({ id: user.id, name: fullName(user) });
+    result.set(reaction.commentId, list);
+  }
+  return result;
+}
+
 export function toCommentDto(
   row: CommentRow,
   author: UserRow,
   user: UserRow,
   attachments: FileRow[],
   lastReadAt: number,
+  reactions: MessageReaction[] = [],
 ): CommentDto {
   const deleted = row.deletedAt !== null;
   const own = row.authorId === user.id;
@@ -65,6 +98,7 @@ export function toCommentDto(
     parentId: row.parentId,
     body: deleted ? { json: null, html: '' } : { json: row.bodyJson ?? null, html: row.bodyHtml },
     attachments: deleted ? [] : attachments.map(toFileDto),
+    reactions: deleted ? [] : reactions,
     createdAt: row.createdAt.toISOString(),
     editedAt: row.editedAt?.toISOString() ?? null,
     deleted,
@@ -110,10 +144,19 @@ export function listTaskComments(user: UserRow, taskId: string): CommentDto[] {
       .map((row) => row.comment.parentId),
   );
   const visible = rows.filter((row) => !row.comment.deletedAt || repliedTo.has(row.comment.id));
-  const attachments = attachmentsOf(visible.map((row) => row.comment.id));
+  const ids = visible.map((row) => row.comment.id);
+  const attachments = attachmentsOf(ids);
+  const reactions = reactionsOf(ids);
 
   return visible.map((row) =>
-    toCommentDto(row.comment, row.author, user, attachments.get(row.comment.id) ?? [], lastReadAt),
+    toCommentDto(
+      row.comment,
+      row.author,
+      user,
+      attachments.get(row.comment.id) ?? [],
+      lastReadAt,
+      reactions.get(row.comment.id) ?? [],
+    ),
   );
 }
 
@@ -126,7 +169,8 @@ function getCommentDto(user: UserRow, commentId: string): CommentDto {
     .get();
   if (!row) throw notFound('Комментарий не найден');
   const attachments = attachmentsOf([commentId]).get(commentId) ?? [];
-  return toCommentDto(row.comment, row.author, user, attachments, Date.now());
+  const reactions = reactionsOf([commentId]).get(commentId) ?? [];
+  return toCommentDto(row.comment, row.author, user, attachments, Date.now(), reactions);
 }
 
 export function markTaskRead(user: UserRow, taskId: string, notifyTabs = true): void {
@@ -331,6 +375,45 @@ export async function deleteComment(
     getParticipantIds(task.id, task.creatorId).all,
     task.departmentId,
   );
+}
+
+/** Ставит реакцию на комментарий или снимает её, если она уже стоит. */
+export function toggleCommentReaction(user: UserRow, commentId: string, emoji: string): CommentDto {
+  const comment = db
+    .select()
+    .from(comments)
+    .where(and(eq(comments.id, commentId), isNull(comments.deletedAt)))
+    .get();
+  if (!comment || comment.entityType !== 'task') throw notFound('Комментарий не найден');
+  const { row: task, access } = loadTask(user, comment.entityId);
+  if (!access.canComment) throw forbidden('Нет прав ставить реакции в этой задаче');
+
+  const key = and(
+    eq(commentReactions.commentId, commentId),
+    eq(commentReactions.userId, user.id),
+    eq(commentReactions.emoji, emoji),
+  );
+  if (db.select().from(commentReactions).where(key).get()) {
+    db.delete(commentReactions).where(key).run();
+  } else {
+    const distinct = db
+      .selectDistinct({ emoji: commentReactions.emoji })
+      .from(commentReactions)
+      .where(eq(commentReactions.commentId, commentId))
+      .all();
+    if (distinct.length >= MAX_REACTIONS && !distinct.some((item) => item.emoji === emoji)) {
+      throw badRequest('Слишком много разных реакций на комментарии');
+    }
+    db.insert(commentReactions).values({ commentId, userId: user.id, emoji }).run();
+  }
+
+  broadcastTask(
+    task.id,
+    'comment',
+    getParticipantIds(task.id, task.creatorId).all,
+    task.departmentId,
+  );
+  return getCommentDto(user, commentId);
 }
 
 /** Задача, к которой относится комментарий, — для проверки прав на его файлы. */

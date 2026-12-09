@@ -85,6 +85,9 @@ export const commentsApi = {
   update: (commentId: string, body: RichTextInput) =>
     patch<CommentDto>(`/comments/${commentId}`, { body }),
   remove: (commentId: string) => del(`/comments/${commentId}`),
+  /** Ставит реакцию или снимает свою такую же. */
+  react: (commentId: string, emoji: string) =>
+    post<CommentDto>(`/comments/${commentId}/reactions`, { emoji }),
 };
 
 export const timeApi = {

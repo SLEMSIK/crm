@@ -110,6 +110,32 @@ describe('Задачи: правка', () => {
       .send({ start: new Date().toISOString(), minutes: 10 });
     expect(DENIED).toContain(time.status);
   });
+
+  it('реакции на комментарий: ставятся, снимаются, посторонним недоступны', async () => {
+    const created = await w.e1.agent
+      .post(`/api/tasks/${taskId}/comments`)
+      .send({ body: { json: {}, html: '<p>готово</p>' } });
+    expect(created.status).toBe(201);
+    expect(created.body.reactions).toEqual([]);
+    const url = `/api/comments/${created.body.id as string}/reactions`;
+
+    expect((await w.e1.agent.post(url).send({ emoji: '👍' })).status).toBe(200);
+    const second = await w.admin.agent.post(url).send({ emoji: '👍' });
+    expect(second.body.reactions).toHaveLength(1);
+    expect(second.body.reactions[0].emoji).toBe('👍');
+    expect(second.body.reactions[0].users).toHaveLength(2);
+
+    expect(DENIED).toContain((await w.e3.agent.post(url).send({ emoji: '👍' })).status);
+    expect((await w.e1.agent.post(url).send({ emoji: '' })).status).toBe(400);
+
+    const removed = await w.e1.agent.post(url).send({ emoji: '👍' });
+    expect(removed.body.reactions[0].users).toHaveLength(1);
+    const list = await w.admin.agent.get(`/api/tasks/${taskId}/comments`);
+    const found = (list.body as { id: string; reactions: unknown[] }[]).find(
+      (item) => item.id === created.body.id,
+    );
+    expect(found?.reactions).toHaveLength(1);
+  });
 });
 
 describe('Задачи: жизненный цикл', () => {

@@ -410,6 +410,21 @@ export const comments = sqliteTable(
   ],
 );
 
+export const commentReactions = sqliteTable(
+  'comment_reactions',
+  {
+    commentId: text('comment_id')
+      .notNull()
+      .references(() => comments.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: text('emoji').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.commentId, table.userId, table.emoji] })],
+);
+
 /** Когда пользователь последний раз читал обсуждение объекта. */
 export const entityReads = sqliteTable(
   'entity_reads',

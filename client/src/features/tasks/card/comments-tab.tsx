@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MessageSquare, Pencil, Reply, Send, Trash2, X } from 'lucide-react';
+import { MessageSquare, Pencil, Reply, Send, SmilePlus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { fullName, type CommentDto, type FileDto, type RichTextInput } from '@crm/shared';
 import { commentsApi, taskKeys, tasksApi } from '@/api/tasks';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RichTextEditor, RichTextView } from '@/features/editor';
+import { EmojiPicker } from '@/features/messenger/emoji-picker';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { formatDateTime } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
@@ -46,6 +47,7 @@ function buildThreads(comments: CommentDto[]): Thread[] {
 
 function CommentItem({
   comment,
+  meId,
   highlighted,
   replyTarget,
   canReply,
@@ -53,6 +55,7 @@ function CommentItem({
   onChanged,
 }: {
   comment: CommentDto;
+  meId: string;
   highlighted: boolean;
   replyTarget?: CommentDto;
   canReply: boolean;
@@ -82,6 +85,12 @@ function CommentItem({
       onChanged();
     },
     onError: (error) => toast.error(getErrorMessage(error, 'Не удалось удалить комментарий')),
+  });
+
+  const react = useMutation({
+    mutationFn: (emoji: string) => commentsApi.react(comment.id, emoji),
+    onSuccess: onChanged,
+    onError: (error) => toast.error(getErrorMessage(error, 'Не удалось поставить реакцию')),
   });
 
   if (comment.deleted) {
@@ -149,7 +158,43 @@ function CommentItem({
           <>
             <RichTextView value={comment.body} className="mt-1" />
             <AttachmentList files={comment.attachments} className="mt-2" />
+            {comment.reactions.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {comment.reactions.map((reaction) => {
+                  const mine = reaction.users.some((user) => user.id === meId);
+                  return (
+                    <button
+                      key={reaction.emoji}
+                      type="button"
+                      disabled={!canReply || react.isPending}
+                      aria-pressed={mine}
+                      title={reaction.users.map((user) => user.name).join(', ')}
+                      onClick={() => react.mutate(reaction.emoji)}
+                      className={cn(
+                        'flex h-7 items-center gap-1 rounded-full border px-2 text-[13px] transition',
+                        mine
+                          ? 'border-accent/50 bg-accent/15 text-accent-text'
+                          : 'bg-surface/70 text-muted-foreground enabled:hover:bg-fill/15',
+                      )}
+                    >
+                      <span>{reaction.emoji}</span>
+                      <span className="text-xs font-semibold tabular-nums">
+                        {reaction.users.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="mt-1 flex flex-wrap gap-1 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
+              {canReply && (
+                <EmojiPicker align="start" onSelect={(emoji) => react.mutate(emoji)}>
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                    <SmilePlus aria-hidden />
+                    Реакция
+                  </Button>
+                </EmojiPicker>
+              )}
               {canReply && (
                 <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onReply}>
                   <Reply aria-hidden />
@@ -292,6 +337,7 @@ export function CommentsTab({ taskId, canComment }: { taskId: string; canComment
             <li key={root.id}>
               <CommentItem
                 comment={root}
+                meId={user.id}
                 highlighted={highlighted.has(root.id)}
                 canReply={canComment}
                 onReply={() => setReplyTo(root)}
@@ -303,6 +349,7 @@ export function CommentsTab({ taskId, canComment }: { taskId: string; canComment
                     <li key={reply.id}>
                       <CommentItem
                         comment={reply}
+                        meId={user.id}
                         highlighted={highlighted.has(reply.id)}
                         replyTarget={
                           reply.parentId && reply.parentId !== root.id

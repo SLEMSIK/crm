@@ -7,6 +7,7 @@ import {
   checklistReorderSchema,
   commentCreateSchema,
   commentUpdateSchema,
+  reactionSchema,
   createTaskSchema,
   idSchema,
   recurringRuleUpdateSchema,
@@ -32,6 +33,7 @@ import {
   listTaskComments,
   markAllTasksRead,
   markTaskRead,
+  toggleCommentReaction,
   updateComment,
 } from '../services/comments';
 import { registerFileAccess } from '../services/files';
@@ -231,6 +233,11 @@ export const commentsRouter = Router();
 commentsRouter.patch('/:id', (req, res) => {
   const { body } = parse(commentUpdateSchema, req.body);
   res.json(updateComment(currentUser(req), id(req), body, req));
+});
+
+commentsRouter.post('/:id/reactions', (req, res) => {
+  const { emoji } = parse(reactionSchema, req.body);
+  res.json(toggleCommentReaction(currentUser(req), id(req), emoji));
 });
 
 commentsRouter.delete('/:id', async (req, res) => {

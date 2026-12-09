@@ -6,6 +6,8 @@ export interface TaskMembership {
   isCreator: boolean;
   isAssignee: boolean;
   isObserver: boolean;
+  /** Участник проекта задачи: видит и комментирует, но не редактирует. */
+  isProjectMember?: boolean;
 }
 
 export interface TaskAccess extends TaskPermissions {
@@ -37,7 +39,7 @@ export function getTaskAccess(
 
   // Менеджер редактирует как постановщик только задачи, где он участник.
   const isManagerOfTask = membership.isCreator || (user.role === 'manager' && isParticipant);
-  const canView = isAdmin || isParticipant || sameDepartment;
+  const canView = isAdmin || isParticipant || sameDepartment || membership.isProjectMember === true;
   const canEdit = isAdmin || isManagerOfTask;
 
   return {
@@ -59,7 +61,8 @@ export function getTaskAccess(
 
 /**
  * SQL-условие видимости задач для пользователя: сотрудник — где он участник;
- * менеджер — плюс задачи своего отдела; admin — все (undefined).
+ * менеджер — плюс задачи своего отдела; участник проекта — плюс задачи проекта;
+ * admin — все (undefined).
  * alias — имя таблицы задач в запросе ('tasks' или псевдоним подзапроса).
  */
 export function taskVisibilitySql(user: UserRow, alias = 'tasks'): SQL | undefined {
@@ -67,7 +70,11 @@ export function taskVisibilitySql(user: UserRow, alias = 'tasks'): SQL | undefin
   const t = sql.raw(`"${alias}"`);
   const participant = sql`(${t}.creator_id = ${user.id} OR EXISTS (
     SELECT 1 FROM task_members vm WHERE vm.task_id = ${t}.id AND vm.user_id = ${user.id}
-  ))`;
+  ) OR (${t}.project_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM projects vp
+    JOIN chat_members vc ON vc.chat_id = vp.chat_id
+    WHERE vp.id = ${t}.project_id AND vc.user_id = ${user.id}
+  )))`;
   if (user.role === 'manager' && user.departmentId) {
     return sql`(${participant} OR ${t}.department_id = ${user.departmentId})`;
   }

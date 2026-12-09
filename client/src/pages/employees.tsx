@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { LayoutGrid, List, Mail, Phone, Search, SearchX, Users } from 'lucide-react';
+import { LayoutGrid, List, Mail, MessageCircle, Phone, Search, SearchX, Users } from 'lucide-react';
 import { ROLE_LABELS, fullName, type EmployeeDto } from '@crm/shared';
 import { departmentsApi, employeesApi } from '@/api';
 import { PageHeader } from '@/components/common/page-header';
@@ -17,6 +17,8 @@ import { Pagination } from '@/components/ui/pagination';
 import { SimpleSelect } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableContainer, TableSkeleton, Td, Th, Tr } from '@/components/ui/table';
+import { useOpenDirect } from '@/features/messenger/hooks';
+import { useCurrentUser } from '@/hooks/useAuth';
 import { useDebounce } from '@/hooks/useDebounce';
 import { getErrorMessage } from '@/lib/errors';
 import { queryKeys } from '@/lib/queryClient';
@@ -34,6 +36,7 @@ export default function EmployeesPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<EmployeeDto | null>(null);
   const debouncedSearch = useDebounce(search.trim());
+  const openDirect = useOpenDirect();
 
   // Ссылка вида /employees?employee=<id> (из глобального поиска) открывает карточку.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -181,13 +184,27 @@ export default function EmployeesPage() {
               ))
             : items.map((employee) => (
                 <li key={employee.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(employee)}
-                    className="glass-subtle flex w-full items-center gap-4 rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-glass"
-                  >
-                    <Avatar user={employee} size="lg" />
-                    <span className="min-w-0 flex-1">
+                  <div className="glass-subtle relative flex w-full items-center gap-4 rounded-2xl p-4 transition hover:-translate-y-0.5 hover:shadow-glass">
+                    {/* Вся плитка открывает карточку; аватар поверх неё — личный чат. */}
+                    <button
+                      type="button"
+                      onClick={() => setSelected(employee)}
+                      aria-label={`Профиль: ${fullName(employee)}`}
+                      className="absolute inset-0 rounded-2xl"
+                    />
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void openDirect(employee.id);
+                      }}
+                      aria-label={`Написать: ${fullName(employee)}`}
+                      title="Написать"
+                      className="relative shrink-0 rounded-full transition hover:opacity-85"
+                    >
+                      <Avatar user={employee} size="lg" />
+                    </button>
+                    <span className="pointer-events-none relative min-w-0 flex-1">
                       <span className="block truncate font-semibold">{fullName(employee)}</span>
                       <span className="block truncate text-[13px] text-muted-foreground">
                         {employee.position || ROLE_LABELS[employee.role]}
@@ -196,7 +213,7 @@ export default function EmployeesPage() {
                         {employee.departmentName ?? 'Без отдела'}
                       </span>
                     </span>
-                  </button>
+                  </div>
                 </li>
               ))}
         </ul>
@@ -266,6 +283,9 @@ function EmployeeProfileModal({
   employee: EmployeeDto | null;
   onClose: () => void;
 }) {
+  const me = useCurrentUser();
+  const openDirect = useOpenDirect();
+  const [opening, setOpening] = useState(false);
   return (
     <Modal
       open={employee !== null}
@@ -277,7 +297,15 @@ function EmployeeProfileModal({
     >
       {employee && (
         <div className="flex flex-col items-center text-center">
-          <Avatar user={employee} size="xl" />
+          <button
+            type="button"
+            onClick={() => void openDirect(employee.id)}
+            aria-label="Написать"
+            title="Написать"
+            className="rounded-full transition hover:opacity-85"
+          >
+            <Avatar user={employee} size="xl" />
+          </button>
           <h3 className="mt-4 text-xl font-bold">{fullName(employee)}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {employee.position || 'Должность не указана'}
@@ -286,7 +314,18 @@ function EmployeeProfileModal({
             <Badge variant="accent">{ROLE_LABELS[employee.role]}</Badge>
             <Badge>{employee.departmentName ?? 'Без отдела'}</Badge>
           </div>
-          <div className="mt-6 flex w-full flex-col gap-2 text-left">
+          <Button
+            className="mt-5 w-full"
+            loading={opening}
+            onClick={() => {
+              setOpening(true);
+              void openDirect(employee.id).finally(() => setOpening(false));
+            }}
+          >
+            <MessageCircle aria-hidden />
+            {employee.id === me.id ? 'Избранное' : 'Написать'}
+          </Button>
+          <div className="mt-4 flex w-full flex-col gap-2 text-left">
             {employee.phone ? (
               <ContactLink
                 href={phoneHref(employee.phone)}

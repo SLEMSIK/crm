@@ -36,6 +36,7 @@ import { cleanRichText } from '../../lib/richText';
 import { departmentRoom, emitToRooms, roleRoom, userRoom } from '../../realtime/io';
 import { audit } from '../audit';
 import { notify } from '../notify';
+import { projectMemberIds, requireProjectForItem } from '../projects/access';
 import { eventUserIds, findOccurrence, loadEvent, overridesFrom, type LoadedEvent } from './read';
 
 type CreateData = z.output<typeof createEventSchema>;
@@ -62,6 +63,7 @@ interface EventValues {
   allDay: boolean;
   color: EventColor;
   departmentId: string | null;
+  projectId: string | null;
   reminders: EventReminder[];
 }
 
@@ -99,7 +101,14 @@ function broadcastEvent(
   userIds: string[],
   departmentId: string | null,
 ): void {
-  const rooms = unique(userIds).map(userRoom);
+  // Встречу проекта видят все его участники.
+  const projectId = db
+    .select({ projectId: events.projectId })
+    .from(events)
+    .where(eq(events.id, eventId))
+    .get()?.projectId;
+  const audience = projectId ? [...userIds, ...projectMemberIds(projectId)] : userIds;
+  const rooms = unique(audience).map(userRoom);
   if (departmentId) rooms.push(departmentRoom(departmentId));
   rooms.push(roleRoom('admin'));
   const payload: EventChangedEvent = { id: eventId, kind };
@@ -229,6 +238,7 @@ const valuesOf = (row: EventRow): EventValues => ({
   allDay: row.allDay,
   color: row.color,
   departmentId: row.departmentId,
+  projectId: row.projectId,
   reminders: row.reminders,
 });
 
@@ -259,6 +269,10 @@ function mergeValues(
     assertDepartment(actor, patch.departmentId);
   }
 
+  if (patch.projectId && patch.projectId !== current.projectId) {
+    requireProjectForItem(actor, patch.projectId);
+  }
+
   return {
     title: patch.title ?? current.title,
     descriptionJson,
@@ -269,6 +283,7 @@ function mergeValues(
     allDay,
     color: patch.color ?? current.color,
     departmentId: patch.departmentId === undefined ? current.departmentId : patch.departmentId,
+    projectId: patch.projectId === undefined ? current.projectId : patch.projectId,
     reminders: patch.reminders ? [...new Set(patch.reminders)] : current.reminders,
   };
 }
@@ -335,6 +350,7 @@ export function createEvent(actor: UserRow, input: CreateData, req?: Request): s
   const participantIds = unique(input.participantIds).filter((id) => id !== actor.id);
   assertActiveUsers(participantIds);
   assertDepartment(actor, input.departmentId ?? null);
+  if (input.projectId) requireProjectForItem(actor, input.projectId);
 
   const description = cleanRichText(input.description);
   const { start, end } = normalizeTimes(new Date(input.start), new Date(input.end), input.allDay);
@@ -354,6 +370,7 @@ export function createEvent(actor: UserRow, input: CreateData, req?: Request): s
         organizerId: actor.id,
         color: input.color,
         departmentId: input.departmentId ?? null,
+        projectId: input.projectId ?? null,
         reminders: [...new Set(input.reminders)],
         ...rule,
         exDates: [],

@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ChartColumn,
   LayoutDashboard,
+  MessagesSquare,
   Receipt,
   ScrollText,
   Settings,
@@ -19,13 +20,23 @@ export interface NavItem {
   shortLabel?: string;
   icon: LucideIcon;
   permission?: Permission;
-  /** Ключ счётчика из GET /nav-counters. */
-  counter?: 'tasks' | 'payments';
+  /** Ключ счётчика: задачи и заявки — из GET /nav-counters, мессенджер — из списка чатов. */
+  counter?: 'tasks' | 'payments' | 'messenger';
   end?: boolean;
+  /** Раздел временно убран из меню; страница и маршрут остаются. */
+  hidden?: boolean;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/', label: 'Дашборд', icon: LayoutDashboard, end: true },
+  {
+    to: '/messenger',
+    label: 'Мессенджер',
+    shortLabel: 'Чаты',
+    icon: MessagesSquare,
+    counter: 'messenger',
+    hidden: true,
+  },
   { to: '/tasks', label: 'Задачи', icon: SquareCheckBig, counter: 'tasks' },
   { to: '/calendar', label: 'Календарь', icon: CalendarDays },
   {
@@ -43,10 +54,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 export function navItemsFor(role: Role): NavItem[] {
-  return NAV_ITEMS.filter((item) => !item.permission || can(role, item.permission));
+  return NAV_ITEMS.filter(
+    (item) => !item.hidden && (!item.permission || can(role, item.permission)),
+  );
 }
 
 /** Пункты нижней навигации на телефоне. Остальное — в выезжающем меню. */
-export const BOTTOM_NAV_PATHS = ['/', '/tasks', '/calendar', '/payments'] as const;
+export const BOTTOM_NAV_PATHS = ['/', '/messenger', '/tasks', '/calendar', '/payments'] as const;
 
 export type NavCounters = Partial<Record<NonNullable<NavItem['counter']>, number>>;

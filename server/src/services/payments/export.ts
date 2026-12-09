@@ -1,10 +1,5 @@
 import ExcelJS from 'exceljs';
-import {
-  PAYMENT_STATUS_LABELS,
-  fullName,
-  moscowParts,
-  type PaymentListQuery,
-} from '@crm/shared';
+import { PAYMENT_STATUS_LABELS, fullName, moscowParts, type PaymentListQuery } from '@crm/shared';
 import type { UserRow } from '../../db/schema';
 import { listPaymentsForExport } from './read';
 

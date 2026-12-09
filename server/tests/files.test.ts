@@ -109,10 +109,29 @@ describe('Файлы: проверка содержимого при загру�
     expect(exeAsPdf.status).toBeLessThan(500);
   });
 
-  it('запрещённое расширение отклоняется', async () => {
-    const res = await uploadFile(w.e1, 'вирус.exe', Buffer.from('MZ\x90\x00\x03\x00\x00\x00'));
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(res.status).toBeLessThan(500);
+  it('файл любого типа принимается и отдаётся только на скачивание', async () => {
+    const res = await uploadFile(w.e1, 'данные.csv', Buffer.from('смета;100\n'));
+    expect(res.status).toBe(201);
+    expect(res.body.mime).toBe('application/octet-stream');
+    const fileId = res.body.id as string;
+    const download = await w.e1.agent.get(`/api/files/${fileId}/download`);
+    expect(download.status).toBe(200);
+    expect(download.headers['content-disposition']).toContain('attachment');
+    expect((await w.e1.agent.get(`/api/files/${fileId}/preview`)).status).toBe(415);
+  });
+
+  it('если любые типы выключены в настройках, незнакомое расширение отклоняется', async () => {
+    const full = await w.admin.agent.get('/api/settings/full');
+    const files = full.body.files as Record<string, unknown>;
+    const off = await w.admin.agent.patch('/api/settings/files').send({ ...files, anyType: false });
+    expect(off.status).toBe(200);
+    try {
+      const res = await uploadFile(w.e1, 'вирус.exe', Buffer.from('MZ\x90\x00\x03\x00\x00\x00'));
+      expect(res.status).toBe(415);
+      expect((await uploadFile(w.e1, 'договор.pdf')).status).toBe(201);
+    } finally {
+      await w.admin.agent.patch('/api/settings/files').send({ ...files, anyType: true });
+    }
   });
 
   it('загрузка без входа — 401', async () => {

@@ -9,9 +9,11 @@ import { analyticsKeys, dashboardKeys } from '@/api/insights';
 import { counterpartyKeys, paymentKeys } from '@/api/payments';
 import { auditKeys, navKeys, notificationKeys, notificationsApi, settingsKeys } from '@/api/system';
 import { taskKeys } from '@/api/tasks';
+import { bindMessenger } from '@/features/messenger/realtime';
 import { playNotificationSound, showBrowserNotification } from '@/features/notifications/alerts';
 import { resetSession } from '@/lib/http';
 import { queryKeys } from '@/lib/queryClient';
+import { setSocket } from '@/lib/socket';
 
 interface ForceLogoutPayload {
   reason?: string;
@@ -28,6 +30,8 @@ export function useSocket(userId: string | null): void {
   useEffect(() => {
     if (!userId) return;
     const socket = io({ path: '/socket.io', withCredentials: true });
+    setSocket(socket);
+    bindMessenger(socket, queryClient, userId, (to) => void navigateRef.current(to));
 
     socket.on(SOCKET_EVENTS.forceLogout, (payload?: ForceLogoutPayload) => {
       toast.error(payload?.reason || 'Доступ заблокирован');
@@ -113,6 +117,7 @@ export function useSocket(userId: string | null): void {
     });
 
     return () => {
+      setSocket(null);
       socket.disconnect();
     };
   }, [userId, queryClient]);

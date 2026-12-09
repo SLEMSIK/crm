@@ -30,6 +30,7 @@ import {
 } from '../../db/schema';
 import { likePattern, toFileDto, toUserBrief } from '../../lib/dto';
 import { notFound } from '../../lib/errors';
+import { projectIdsOf, projectRefs } from '../projects/access';
 import { getTaskAccess, taskVisibilitySql, type TaskAccess } from './access';
 
 const creator = alias(users, 'creator');
@@ -121,6 +122,7 @@ function buildConditions(user: UserRow, query: TaskListQuery, options: FilterOpt
   if (query.creatorId) conditions.push(eq(tasks.creatorId, query.creatorId));
   if (query.priority.length > 0) conditions.push(inArray(tasks.priority, query.priority));
   if (query.departmentId) conditions.push(eq(tasks.departmentId, query.departmentId));
+  if (query.projectId) conditions.push(eq(tasks.projectId, query.projectId));
   if (query.deadlineFrom) {
     conditions.push(sql`${tasks.deadline} >= ${new Date(query.deadlineFrom).getTime()}`);
   }
@@ -273,6 +275,9 @@ function hydrate(user: UserRow, rows: SelectedTask[]): (TaskListItem & { access:
     byTask.set(member.taskId, list);
   }
 
+  const myProjects = projectIdsOf(user.id);
+  const refs = projectRefs(rows.map((row) => row.task.projectId));
+
   return rows.map((row) => {
     const taskMembersList = byTask.get(row.task.id) ?? [];
     const assignees = taskMembersList.filter((member) => member.role === 'assignee');
@@ -285,6 +290,7 @@ function hydrate(user: UserRow, rows: SelectedTask[]): (TaskListItem & { access:
         isObserver: taskMembersList.some(
           (member) => member.role === 'observer' && member.user.id === user.id,
         ),
+        isProjectMember: row.task.projectId !== null && myProjects.has(row.task.projectId),
       },
       assignees.map((member) => member.user.id),
     );
@@ -315,6 +321,7 @@ function hydrate(user: UserRow, rows: SelectedTask[]): (TaskListItem & { access:
       estimateMinutes: row.task.estimateMinutes,
       spentMinutes: Math.floor(row.spentMinutes),
       activeTimerUserIds: row.activeTimers ? row.activeTimers.split(',') : [],
+      project: row.task.projectId ? (refs.get(row.task.projectId) ?? null) : null,
       permissions,
       access,
     };

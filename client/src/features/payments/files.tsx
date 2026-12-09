@@ -2,7 +2,7 @@ import { useFileRules } from '@/hooks/useSettings';
 import { useId, useState, type DragEvent } from 'react';
 import { Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { fileExtension, type FileDto } from '@crm/shared';
+import type { FileDto } from '@crm/shared';
 import { filesApi } from '@/api';
 import { Modal } from '@/components/ui/modal';
 import { getErrorMessage } from '@/lib/errors';
@@ -74,7 +74,7 @@ export function FileDrop({
     const files = Array.from(list);
     if (!multiple && files.length > 1) toast.error('Можно прикрепить только один файл');
     for (const file of multiple ? files : files.slice(0, 1)) {
-      if (!rules.extensions.includes(fileExtension(file.name))) {
+      if (!rules.allows(file.name)) {
         toast.error(`${file.name}: такой тип файлов не поддерживается`);
         continue;
       }
@@ -118,11 +118,7 @@ export function FileDrop({
             Перетащите {what ?? (multiple ? 'файлы' : 'файл')} сюда или{' '}
             <span className="text-accent-text">выберите</span>
           </span>
-          {!compact && (
-            <span className="text-xs text-subtle-foreground">
-              {rules.extensions.join(', ')} — до {rules.maxMb} МБ
-            </span>
-          )}
+          {!compact && <span className="text-xs text-subtle-foreground">{rules.hint}</span>}
           <input
             id={inputId}
             type="file"

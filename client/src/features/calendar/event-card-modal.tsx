@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarClock,
   Check,
+  FolderKanban,
   MapPin,
   Pencil,
   Repeat,
@@ -13,6 +14,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   EVENT_REMINDER_LABELS,
@@ -194,6 +196,18 @@ export function EventCardModal({ target, onClose, onEdit }: EventCardModalProps)
               </Row>
             )}
             {event.location && <Row icon={MapPin}>{event.location}</Row>}
+            {event.project && (
+              <Row icon={FolderKanban}>
+                Проект{' '}
+                <Link
+                  to={`/messenger/${event.project.chatId}`}
+                  className="text-accent-text hover:underline"
+                  onClick={onClose}
+                >
+                  «{event.project.name}»
+                </Link>
+              </Row>
+            )}
             {event.departmentName && (
               <Row icon={Building2}>Событие отдела «{event.departmentName}»</Row>
             )}

@@ -7,6 +7,8 @@ export interface TaskFormDefaults {
   title?: string;
   /** Задача-образец: форма создания откроется с её полями. */
   templateId?: string;
+  /** Проект, в который ставится задача. */
+  projectId?: string;
 }
 
 export type TaskFormState =

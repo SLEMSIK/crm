@@ -124,6 +124,7 @@ function CommentItem({
           <div className="mt-2 flex flex-col gap-2">
             <RichTextEditor
               compact
+              emoji
               autoFocus
               aria-label="Редактирование комментария"
               value={draft}
@@ -344,6 +345,7 @@ export function CommentsTab({ taskId, canComment }: { taskId: string; canComment
             <RichTextEditor
               key={editorKey}
               compact
+              emoji
               aria-label="Новый комментарий"
               value={null}
               onChange={setBody}

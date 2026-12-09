@@ -14,6 +14,7 @@ const page = {
   invite: () => import('@/pages/invite').then((m) => ({ Component: m.default })),
   changePassword: () => import('@/pages/change-password').then((m) => ({ Component: m.default })),
   dashboard: () => import('@/pages/dashboard').then((m) => ({ Component: m.default })),
+  messenger: () => import('@/pages/messenger').then((m) => ({ Component: m.default })),
   profile: () => import('@/pages/profile').then((m) => ({ Component: m.default })),
   employees: () => import('@/pages/employees').then((m) => ({ Component: m.default })),
   notFound: () => import('@/pages/not-found').then((m) => ({ Component: m.default })),
@@ -44,6 +45,8 @@ const routes: RouteObject[] = [
             Component: AppLayout,
             children: [
               { index: true, lazy: page.dashboard },
+              // Список чатов и открытый чат — один маршрут; ?m=<id> ведёт к сообщению.
+              { path: 'messenger/:chatId?', lazy: page.messenger },
               // Один маршрут на список и карточку: страница не перемонтируется при открытии задачи.
               { path: 'tasks/:taskId?', lazy: page.tasks },
               { path: 'calendar', lazy: page.calendar },

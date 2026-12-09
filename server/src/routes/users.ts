@@ -22,6 +22,7 @@ import { revokeUserSessions } from '../services/sessions';
 import { stopTimer } from '../services/time';
 
 /** Управление пользователями. Подключается только для admin (users.manage). */
+import { removeUserFromChats } from '../services/messenger/chats';
 export const usersRouter = Router();
 
 function loadUser(req: Request): UserRow {
@@ -227,6 +228,7 @@ usersRouter.delete('/:id', async (req, res) => {
 
   revokeUserSessions(user.id);
   disconnectUser(user.id, 'Ваша учётная запись удалена администратором');
+  removeUserFromChats(user.id);
 
   audit({
     req,

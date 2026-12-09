@@ -28,6 +28,13 @@ import type {
   UserStatus,
   VatMode,
   VatRate,
+  ChatMemberRole,
+  ChatPolicy,
+  ChatType,
+  LinkPreview,
+  MessageKind,
+  ProjectStatus,
+  VoiceMeta,
 } from '@crm/shared';
 
 const id = () =>
@@ -80,6 +87,8 @@ export const users = sqliteTable(
     searchText: text('search_text').notNull().default(''),
     createdAt: createdAt(),
     lastLoginAt: timestamp('last_login_at'),
+    /** Когда пользователь последний раз был в сети (закрыл последнюю вкладку). */
+    lastSeenAt: timestamp('last_seen_at'),
   },
   (table) => [
     uniqueIndex('users_email_idx').on(table.email),
@@ -285,6 +294,10 @@ export const tasks = sqliteTable(
       onDelete: 'set null',
     }),
     estimateMinutes: integer('estimate_minutes'),
+    /** Проект, к которому относится задача: её видят все участники проекта. */
+    projectId: text('project_id').references((): AnySQLiteColumn => projects.id, {
+      onDelete: 'set null',
+    }),
     recurringRuleId: text('recurring_rule_id').references(() => recurringRules.id, {
       onDelete: 'set null',
     }),
@@ -305,6 +318,7 @@ export const tasks = sqliteTable(
     index('tasks_creator_idx').on(table.creatorId, table.status, table.deadline),
     index('tasks_department_idx').on(table.departmentId, table.status, table.deadline),
     index('tasks_parent_idx').on(table.parentId),
+    index('tasks_project_idx').on(table.projectId),
     index('tasks_deadline_idx').on(table.deadline),
     index('tasks_created_idx').on(table.createdAt),
     index('tasks_completed_idx').on(table.completedAt),
@@ -443,6 +457,10 @@ export const events = sqliteTable(
     color: text('color').$type<EventColor>().notNull().default('blue'),
     /** Отдел, которому видно событие. */
     departmentId: text('department_id').references(() => departments.id, { onDelete: 'set null' }),
+    /** Проект, к которому относится встреча: её видят все участники проекта. */
+    projectId: text('project_id').references((): AnySQLiteColumn => projects.id, {
+      onDelete: 'set null',
+    }),
     /** За сколько минут до начала напоминать. */
     reminders: text('reminders', { mode: 'json' }).$type<EventReminder[]>().notNull(),
     /** Правило повтора; null — событие не регулярное. */
@@ -469,6 +487,7 @@ export const events = sqliteTable(
     index('events_organizer_idx').on(table.organizerId),
     index('events_department_idx').on(table.departmentId),
     index('events_series_idx').on(table.seriesId),
+    index('events_project_idx').on(table.projectId),
   ],
 );
 
@@ -664,3 +683,285 @@ export type InviteRow = typeof invites.$inferSelect;
 export type SessionRow = typeof sessions.$inferSelect;
 export type FileRow = typeof files.$inferSelect;
 export type NotificationRow = typeof notifications.$inferSelect;
+
+// ───── Мессенджер ─────
+
+export const chats = sqliteTable(
+  'chats',
+  {
+    id: id(),
+    type: text('type').$type<ChatType>().notNull(),
+    title: text('title').notNull().default(''),
+    description: text('description').notNull().default(''),
+    avatarFileId: text('avatar_file_id'),
+    createdById: text('created_by_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Личный чат: «idA:idB» (id отсортированы) — один чат на пару. */
+    directKey: text('direct_key'),
+    whoCanPost: text('who_can_post').$type<ChatPolicy>().notNull().default('all'),
+    whoCanInvite: text('who_can_invite').$type<ChatPolicy>().notNull().default('all'),
+    isPublic: integer('is_public', { mode: 'boolean' }).notNull().default(false),
+    /** Связанный объект (задача, проект) — этап 9. */
+    linkedType: text('linked_type'),
+    linkedId: text('linked_id'),
+    /** Последнее сообщение основной ленты — для списка чатов. */
+    lastMessageId: text('last_message_id'),
+    lastMessageAt: timestamp('last_message_at'),
+    /** Название в нижнем регистре — для поиска. */
+    searchText: text('search_text').notNull().default(''),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('chats_direct_idx').on(table.directKey),
+    index('chats_type_public_idx').on(table.type, table.isPublic),
+    index('chats_linked_idx').on(table.linkedType, table.linkedId),
+  ],
+);
+
+export const chatMembers = sqliteTable(
+  'chat_members',
+  {
+    chatId: text('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').$type<ChatMemberRole>().notNull().default('member'),
+    joinedAt: timestamp('joined_at')
+      .notNull()
+      .$defaultFn(() => new Date()),
+    /** До какого сообщения (messages.seq) участник дочитал. */
+    lastReadSeq: integer('last_read_seq').notNull().default(0),
+    lastReadAt: timestamp('last_read_at'),
+    mutedUntil: timestamp('muted_until'),
+    pinnedAt: timestamp('pinned_at'),
+    archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+    markedUnread: integer('marked_unread', { mode: 'boolean' }).notNull().default(false),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chatId, table.userId] }),
+    index('chat_members_user_idx').on(table.userId),
+  ],
+);
+
+export const messages = sqliteTable(
+  'messages',
+  {
+    /** Сквозной возрастающий номер: порядок в ленте, курсор подгрузки, отметка прочтения. */
+    seq: integer('seq').primaryKey({ autoIncrement: true }),
+    id: text('id')
+      .notNull()
+      .$defaultFn(() => randomUUID()),
+    chatId: text('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    authorId: text('author_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Идентификатор от клиента: повторная отправка возвращает то же сообщение. */
+    clientId: text('client_id'),
+    kind: text('kind').$type<MessageKind>().notNull().default('text'),
+    contentJson: text('content_json', { mode: 'json' }).$type<unknown>(),
+    contentHtml: text('content_html').notNull().default(''),
+    text: text('text').notNull().default(''),
+    replyToId: text('reply_to_id'),
+    /** Ответ в обсуждении: такие сообщения не попадают в основную ленту. */
+    threadRootId: text('thread_root_id'),
+    threadCount: integer('thread_count').notNull().default(0),
+    threadLastAt: timestamp('thread_last_at'),
+    forwardedChatTitle: text('forwarded_chat_title'),
+    forwardedAuthorName: text('forwarded_author_name'),
+    mentionAll: integer('mention_all', { mode: 'boolean' }).notNull().default(false),
+    linkPreview: text('link_preview', { mode: 'json' }).$type<LinkPreview>(),
+    /** Данные карточки (задача, встреча) — этап 9. */
+    payload: text('payload', { mode: 'json' }).$type<unknown>(),
+    /** Есть ли в тексте ссылки — для вкладки «Ссылки». */
+    hasLinks: integer('has_links', { mode: 'boolean' }).notNull().default(false),
+    pinnedAt: timestamp('pinned_at'),
+    pinnedById: text('pinned_by_id'),
+    views: integer('views').notNull().default(0),
+    editedAt: timestamp('edited_at'),
+    deletedAt: timestamp('deleted_at'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('messages_id_idx').on(table.id),
+    index('messages_chat_idx').on(table.chatId, table.threadRootId, table.seq),
+    uniqueIndex('messages_client_idx').on(table.chatId, table.authorId, table.clientId),
+    index('messages_thread_idx').on(table.threadRootId, table.seq),
+    index('messages_pinned_idx').on(table.chatId, table.pinnedAt),
+  ],
+);
+
+export const messageFiles = sqliteTable(
+  'message_files',
+  {
+    messageId: text('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    fileId: text('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    chatId: text('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull().default(0),
+    /** media — изображение, voice — голосовое, file — остальное. */
+    kind: text('kind').$type<'media' | 'voice' | 'file'>().notNull().default('file'),
+    width: integer('width'),
+    height: integer('height'),
+    voice: text('voice', { mode: 'json' }).$type<VoiceMeta>(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.messageId, table.fileId] }),
+    index('message_files_file_idx').on(table.fileId),
+    index('message_files_chat_idx').on(table.chatId, table.kind),
+  ],
+);
+
+export const messageReactions = sqliteTable(
+  'message_reactions',
+  {
+    messageId: text('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: text('emoji').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.messageId, table.userId, table.emoji] })],
+);
+
+/** Кого упомянули в сообщении: значок «@» в списке чатов и переход к упоминанию. */
+export const messageMentions = sqliteTable(
+  'message_mentions',
+  {
+    messageId: text('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chatId: text('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.messageId, table.userId] }),
+    index('message_mentions_user_idx').on(table.userId, table.chatId, table.seq),
+  ],
+);
+
+/** Отметки пользователя на сообщении: просмотр поста канала, прослушивание голосового. */
+export const messageMarks = sqliteTable(
+  'message_marks',
+  {
+    messageId: text('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<'view' | 'listen'>().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.messageId, table.userId, table.kind] })],
+);
+
+/** Личные папки чатов. */
+export const chatFolders = sqliteTable(
+  'chat_folders',
+  {
+    id: id(),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    emoji: text('emoji').notNull().default('📁'),
+    position: integer('position').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (table) => [index('chat_folders_owner_idx').on(table.ownerId, table.position)],
+);
+
+export const chatFolderItems = sqliteTable(
+  'chat_folder_items',
+  {
+    folderId: text('folder_id')
+      .notNull()
+      .references(() => chatFolders.id, { onDelete: 'cascade' }),
+    chatId: text('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.folderId, table.chatId] }),
+    index('chat_folder_items_chat_idx').on(table.chatId),
+  ],
+);
+
+/** Черновики: синхронизируются между устройствами. */
+export const chatDrafts = sqliteTable(
+  'chat_drafts',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    chatId: text('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    contentJson: text('content_json', { mode: 'json' }).$type<unknown>(),
+    contentHtml: text('content_html').notNull().default(''),
+    text: text('text').notNull().default(''),
+    updatedAt: timestamp('updated_at')
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.chatId] })],
+);
+
+/** Кеш карточек ссылок (Open Graph). data = null — у страницы нет данных для карточки. */
+export const linkPreviews = sqliteTable('link_previews', {
+  url: text('url').primaryKey(),
+  data: text('data', { mode: 'json' }).$type<LinkPreview | null>(),
+  fetchedAt: timestamp('fetched_at')
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+// ───── Проекты ─────
+
+/** Проект — рабочее пространство: чат типа project, задачи, встречи и файлы. */
+export const projects = sqliteTable(
+  'projects',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    color: text('color').$type<EventColor>().notNull().default('blue'),
+    counterpartyId: text('counterparty_id').references(() => counterparties.id, {
+      onDelete: 'set null',
+    }),
+    startDate: timestamp('start_date'),
+    endDate: timestamp('end_date'),
+    ownerId: text('owner_id').references(() => users.id, { onDelete: 'set null' }),
+    chatId: text('chat_id')
+      .notNull()
+      .references(() => chats.id, { onDelete: 'cascade' }),
+    status: text('status').$type<ProjectStatus>().notNull().default('active'),
+    createdAt: createdAt(),
+    archivedAt: timestamp('archived_at'),
+  },
+  (table) => [
+    uniqueIndex('projects_chat_idx').on(table.chatId),
+    index('projects_status_idx').on(table.status),
+  ],
+);
+
+export type ProjectRow = typeof projects.$inferSelect;
+export type ChatRow = typeof chats.$inferSelect;
+export type ChatMemberRow = typeof chatMembers.$inferSelect;
+export type MessageRow = typeof messages.$inferSelect;
+export type MessageFileRow = typeof messageFiles.$inferSelect;
+export type ChatFolderRow = typeof chatFolders.$inferSelect;

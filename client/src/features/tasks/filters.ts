@@ -25,6 +25,7 @@ export interface TaskFilters {
   creatorId: string | null;
   priority: TaskPriority[];
   departmentId: string | null;
+  projectId: string | null;
   deadlineFrom: string | null;
   deadlineTo: string | null;
   createdFrom: string | null;
@@ -50,6 +51,7 @@ export const DEFAULT_FILTERS: TaskFilters = {
   creatorId: null,
   priority: [],
   departmentId: null,
+  projectId: null,
   deadlineFrom: null,
   deadlineTo: null,
   createdFrom: null,
@@ -70,6 +72,7 @@ const FILTER_KEYS = [
   'creatorId',
   'priority',
   'departmentId',
+  'projectId',
   'deadlineFrom',
   'deadlineTo',
   'createdFrom',
@@ -97,6 +100,7 @@ export function parseFilters(params: URLSearchParams): TaskFilters {
     creatorId: params.get('creatorId'),
     priority,
     departmentId: params.get('departmentId'),
+    projectId: params.get('projectId'),
     deadlineFrom: params.get('deadlineFrom'),
     deadlineTo: params.get('deadlineTo'),
     createdFrom: params.get('createdFrom'),
@@ -119,6 +123,7 @@ export function serializeFilters(filters: TaskFilters): Record<string, string> {
   if (filters.creatorId) result.creatorId = filters.creatorId;
   if (filters.priority.length > 0) result.priority = filters.priority.join(',');
   if (filters.departmentId) result.departmentId = filters.departmentId;
+  if (filters.projectId) result.projectId = filters.projectId;
   if (filters.deadlineFrom) result.deadlineFrom = filters.deadlineFrom;
   if (filters.deadlineTo) result.deadlineTo = filters.deadlineTo;
   if (filters.createdFrom) result.createdFrom = filters.createdFrom;
@@ -141,6 +146,7 @@ export function toListParams(filters: TaskFilters): TaskListParams {
     creatorId: filters.creatorId ?? undefined,
     priority: filters.priority.length > 0 ? filters.priority.join(',') : undefined,
     departmentId: filters.departmentId ?? undefined,
+    projectId: filters.projectId ?? undefined,
     deadlineFrom: filters.deadlineFrom ?? undefined,
     deadlineTo: filters.deadlineTo ?? undefined,
     createdFrom: filters.createdFrom ?? undefined,
@@ -160,6 +166,7 @@ export function countPanelFilters(filters: TaskFilters): number {
     filters.creatorId,
     filters.priority.length > 0,
     filters.departmentId,
+    filters.projectId,
     filters.deadlineFrom,
     filters.deadlineTo,
     filters.createdFrom,

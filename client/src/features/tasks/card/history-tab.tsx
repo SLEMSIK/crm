@@ -25,6 +25,8 @@ const FIELD_LABELS: Record<string, string> = {
   estimateMinutes: 'Плановое время',
   estimate: 'Плановое время',
   department: 'Отдел',
+  project: 'Проект',
+  projectId: 'Проект',
   checklist: 'Чек-лист',
   attachments: 'Вложения',
   comment: 'Комментарий',

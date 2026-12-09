@@ -13,6 +13,7 @@ import {
   LoaderCircle,
   Paperclip,
   Quote,
+  Smile,
   Strikethrough,
 } from 'lucide-react';
 import type { FileDto, RichTextInput } from '@crm/shared';
@@ -20,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip } from '@/components/ui/tooltip';
+import { EmojiPicker } from '@/features/messenger/emoji-picker';
 import { cn, fileUrl } from '@/lib/utils';
 import { buildExtensions } from './extensions';
 import { isInlineImage, uploadFiles } from './upload';
@@ -35,6 +37,8 @@ interface RichTextEditorProps {
   noFiles?: boolean;
   /** Ctrl/Cmd + Enter. */
   onSubmit?: () => void;
+  /** Кнопка с набором эмодзи в панели инструментов. */
+  emoji?: boolean;
   /** Компактный вид для комментариев. */
   compact?: boolean;
   autoFocus?: boolean;
@@ -162,6 +166,7 @@ export function RichTextEditor({
   onFiles,
   noFiles,
   onSubmit,
+  emoji,
   compact,
   autoFocus,
   id,
@@ -368,6 +373,23 @@ export function RichTextEditor({
         >
           <AtSign aria-hidden />
         </ToolbarButton>
+        {emoji && (
+          <EmojiPicker
+            side="bottom"
+            align="start"
+            onSelect={(value) => editor.chain().focus().insertContent(value).run()}
+          >
+            <button
+              type="button"
+              aria-label="Эмодзи"
+              title="Эмодзи"
+              onMouseDown={(event) => event.preventDefault()}
+              className="flex size-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition hover:bg-fill/15 hover:text-foreground [&_svg]:size-4"
+            >
+              <Smile aria-hidden />
+            </button>
+          </EmojiPicker>
+        )}
       </div>
 
       <EditorContent editor={editor} />

@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils';
 import { AttachmentList } from './attachment-list';
 import { RecurrenceFields } from './recurrence-fields';
 import { defaultRecurrence, recurrenceError } from './recurrence-utils';
+import { ProjectField } from '@/features/projects/project-field';
 import { PRIORITY_BAR_CLASS } from './task-meta';
 import type { TaskFormDefaults, TaskFormState } from './task-ui-store';
 
@@ -52,6 +53,7 @@ interface FormValues {
   recurrence: RecurrenceInput;
   parent: { id: string; title: string } | null;
   attachments: FileDto[];
+  projectId: string | null;
 }
 
 function initialValues(
@@ -81,6 +83,7 @@ function initialValues(
       recurrence: defaultRecurrence(),
       parent: template.parent,
       attachments: [],
+      projectId: template.project?.id ?? null,
     };
   }
   if (task) {
@@ -100,6 +103,7 @@ function initialValues(
       recurrence: defaultRecurrence(),
       parent: task.parent,
       attachments: [],
+      projectId: task.project?.id ?? null,
     };
   }
   return {
@@ -118,6 +122,7 @@ function initialValues(
     recurrence: defaultRecurrence(),
     parent: null,
     attachments: [],
+    projectId: defaults.projectId ?? null,
   };
 }
 
@@ -275,6 +280,7 @@ function TaskForm({
         priority: values.priority,
         parentId: values.parent?.id ?? null,
         estimateMinutes: estimateOf(values),
+        projectId: values.projectId,
       };
       if (state.mode === 'edit') {
         const input: UpdateTaskInput = common;
@@ -297,7 +303,7 @@ function TaskForm({
     onError: (error) => {
       if (isApiError(error) && error.fields) {
         setErrors(error.fields);
-        const known = ['title', 'assigneeIds', 'creatorId', 'deadline', 'startDate'];
+        const known = ['title', 'assigneeIds', 'creatorId', 'deadline', 'startDate', 'projectId'];
         const hasKnown = Object.keys(error.fields).some((key) => known.includes(key));
         setRootError(hasKnown ? null : error.message);
         if (Object.keys(error.fields).some((key) => key.startsWith('recurrence'))) {
@@ -503,6 +509,13 @@ function TaskForm({
             })}
           </div>
         </div>
+
+        <ProjectField
+          value={values.projectId}
+          onChange={(projectId) => patch({ projectId })}
+          current={(task ?? template)?.project}
+          error={errors.projectId}
+        />
 
         <div className="rounded-xl border bg-fill/5">
           <button

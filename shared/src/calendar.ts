@@ -204,6 +204,8 @@ const eventFields = {
   reminders: z.array(reminderSchema).max(3).default([]),
   /** Отдел, которому видно событие. Не admin может указать только свой отдел. */
   departmentId: idSchema.nullable().optional(),
+  /** Проект, к которому относится встреча. */
+  projectId: idSchema.nullable().optional(),
 };
 
 export const createEventSchema = z.object(eventFields).superRefine((value, ctx) => {
@@ -226,6 +228,7 @@ export const updateEventSchema = z.object({
   recurrence: eventRecurrenceSchema.nullable().optional(),
   reminders: z.array(reminderSchema).max(3).optional(),
   departmentId: idSchema.nullable().optional(),
+  projectId: idSchema.nullable().optional(),
   /** Для регулярного события: что менять. Для обычного игнорируется. */
   scope: z.enum(EVENT_SCOPES).default('following'),
   /** Плановое начало вхождения (EventOccurrenceDto.occurrenceStart) — обязательно для регулярного. */
@@ -310,6 +313,8 @@ export interface EventOccurrenceDto {
    */
   occurrenceStart: IsoDate | null;
   departmentId: string | null;
+  /** Проект встречи; null — встреча вне проектов. */
+  project: { id: string; name: string; chatId: string } | null;
   /** Ответ владельца календаря (или текущего пользователя); null — он не участник. */
   myResponse: EventResponse | null;
   isOrganizer: boolean;

@@ -8,6 +8,7 @@ import {
   CheckCheck,
   ChevronRight,
   Flag,
+  FolderKanban,
   ListTodo,
   SearchX,
   UserRound,
@@ -205,6 +206,15 @@ function TaskRow({ task, depth, selected, onToggle, onOpen }: RowProps) {
             >
               {task.title}
             </button>
+            {task.project && (
+              <span
+                title={`Проект: ${task.project.name}`}
+                className="flex max-w-[10rem] shrink-0 items-center gap-1 rounded-full bg-fill/10 px-2 py-0.5 text-[11px] text-muted-foreground"
+              >
+                <FolderKanban className="size-3 shrink-0" aria-hidden />
+                <span className="truncate">{task.project.name}</span>
+              </span>
+            )}
             {task.unreadComments > 0 && (
               <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success px-1.5 text-[11px] font-semibold text-background">
                 {task.unreadComments}

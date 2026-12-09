@@ -97,6 +97,7 @@ notificationPrefsRouter.patch('/', (req, res) => {
     ...current,
     ...input,
     categories: { ...current.categories, ...input.categories },
+    messenger: { ...current.messenger, ...input.messenger },
   };
   db.update(users).set({ notificationPrefs: next }).where(eq(users.id, user.id)).run();
   const fresh = findUserWithDepartment(user.id);

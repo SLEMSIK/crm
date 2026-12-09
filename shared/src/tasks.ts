@@ -361,6 +361,8 @@ export const createTaskSchema = z.object({
   /** Уже загруженные файлы (POST /files), которые нужно прикрепить. */
   attachmentIds: idList(50).default([]),
   recurrence: recurrenceSchema.nullable().optional(),
+  /** Проект, к которому относится задача. */
+  projectId: idSchema.nullable().optional(),
 });
 export type CreateTaskInput = z.input<typeof createTaskSchema>;
 
@@ -376,6 +378,7 @@ export const updateTaskSchema = z
     priority: z.enum(TASK_PRIORITIES),
     parentId: idSchema.nullable(),
     estimateMinutes: z.number().int().min(1).max(100_000).nullable(),
+    projectId: idSchema.nullable(),
   })
   .partial();
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
@@ -420,6 +423,7 @@ export const taskListQuerySchema = paginationSchema.extend({
   creatorId: idSchema.optional(),
   priority: csv(TASK_PRIORITIES),
   departmentId: idSchema.optional(),
+  projectId: idSchema.optional(),
   deadlineFrom: isoDateSchema.optional(),
   deadlineTo: isoDateSchema.optional(),
   /** Дата создания и дата завершения — для переходов из аналитики. */
@@ -450,6 +454,7 @@ export interface TaskListParams {
   creatorId?: string;
   priority?: string;
   departmentId?: string;
+  projectId?: string;
   deadlineFrom?: string;
   deadlineTo?: string;
   createdFrom?: string;
@@ -533,6 +538,13 @@ export interface TaskPermissions {
   transitions: TaskTransition[];
 }
 
+export interface TaskProjectRef {
+  id: string;
+  name: string;
+  color: string;
+  chatId: string;
+}
+
 export interface TaskListItem {
   id: string;
   title: string;
@@ -560,6 +572,8 @@ export interface TaskListItem {
   spentMinutes: number;
   /** Пользователи, у которых сейчас идёт таймер по этой задаче. */
   activeTimerUserIds: string[];
+  /** Проект задачи; null — задача вне проектов. */
+  project: TaskProjectRef | null;
   permissions: TaskPermissions;
 }
 

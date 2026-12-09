@@ -1,0 +1,111 @@
+/* Мессенджер: лента сообщений. Цвета — только через переменные темы. */
+
+.msg-body {
+  font-size: 14.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.msg-body > * + * {
+  margin-top: 0.35em;
+}
+.msg-body p {
+  margin: 0;
+  min-height: 1em;
+}
+.msg-body a {
+  color: rgb(var(--accent-text));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.msg-body ul,
+.msg-body ol {
+  padding-left: 1.3em;
+}
+.msg-body ul {
+  list-style: disc;
+}
+.msg-body ol {
+  list-style: decimal;
+}
+.msg-body blockquote {
+  border-left: 3px solid rgb(var(--accent) / 0.5);
+  padding-left: 0.7em;
+  color: rgb(var(--muted-foreground));
+}
+.msg-body code {
+  border-radius: 6px;
+  background: rgb(var(--fill) / 0.18);
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+}
+.msg-body pre {
+  overflow-x: auto;
+  border-radius: 10px;
+  background: rgb(var(--fill) / 0.16);
+  padding: 0.6em 0.8em;
+}
+.msg-body pre code {
+  background: none;
+  padding: 0;
+}
+.msg-body img {
+  max-width: 100%;
+  border-radius: 10px;
+}
+.msg-body [data-type='mention'] {
+  border-radius: 6px;
+  background: rgb(var(--accent) / 0.16);
+  padding: 0 0.25em;
+  font-weight: 500;
+  color: rgb(var(--accent-text));
+}
+
+/* Подсветка сообщения после перехода по ссылке, из поиска или по цитате. */
+@keyframes msg-flash {
+  0%,
+  60% {
+    background: rgb(var(--accent) / 0.16);
+  }
+  100% {
+    background: transparent;
+  }
+}
+.msg-flash {
+  animation: msg-flash 2.2s ease-out;
+}
+
+@keyframes msg-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+.msg-typing-dot {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: msg-typing 1.2s infinite;
+}
+.msg-typing-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.msg-typing-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-flash,
+  .msg-typing-dot {
+    animation: none;
+  }
+}

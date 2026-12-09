@@ -26,6 +26,7 @@ import {
 } from '../../db/schema';
 import { toUserBrief } from '../../lib/dto';
 import { badRequest, forbidden, notFound } from '../../lib/errors';
+import { isProjectMember, projectRefs } from '../projects/access';
 import { taskVisibilitySql } from '../tasks/access';
 
 type EventListQuery = z.output<typeof eventListQuerySchema>;
@@ -137,8 +138,12 @@ export function getEventAccess(
     (organizer.departmentId === user.departmentId ||
       participants.some((item) => item.user.departmentId === user.departmentId));
 
+  // Встречу проекта видят все его участники.
+  const inProject = isProjectMember(user.id, event.projectId);
+
   return {
-    canView: isAdmin || isOrganizer || isParticipant || sameDepartment || managesMember,
+    canView:
+      isAdmin || isOrganizer || isParticipant || sameDepartment || managesMember || inProject,
     canEdit: isAdmin || isOrganizer,
     canRespond: isParticipant,
   };
@@ -178,6 +183,8 @@ interface OccurrenceContext {
   viewer: UserRow;
   /** Владелец календаря — от него зависят слой и «мой ответ». */
   owner: UserRow;
+  /** Подписи проектов для событий выборки. */
+  projects: ReturnType<typeof projectRefs>;
 }
 
 function toOccurrenceDto(
@@ -189,6 +196,7 @@ function toOccurrenceDto(
   context: OccurrenceContext,
 ): EventOccurrenceDto {
   const { viewer, owner } = context;
+  const project = row.projectId ? context.projects.get(row.projectId) : undefined;
   const mine = participants.find((item) => item.user.id === owner.id);
   const isOrganizer = row.organizerId === owner.id;
   return {
@@ -204,6 +212,7 @@ function toOccurrenceDto(
     recurring: occurrenceStart !== null,
     occurrenceStart: occurrenceStart?.toISOString() ?? null,
     departmentId: row.departmentId,
+    project: project ? { id: project.id, name: project.name, chatId: project.chatId } : null,
     myResponse: mine?.row.response ?? null,
     isOrganizer,
     participantsCount: participants.length,
@@ -256,8 +265,23 @@ export function listEvents(viewer: UserRow, query: EventListQuery): EventOccurre
     )
     .all();
 
+  return expandRows(rows, from, to, { viewer, owner }).filter((dto) =>
+    dto.layer === 'mine' ? wantMine : wantDepartment,
+  );
+}
+
+/** Разворачивает события и серии в вхождения периода, по времени начала. */
+function expandRows(
+  rows: { row: EventRow; organizer: UserRow }[],
+  from: Date,
+  to: Date,
+  who: Pick<OccurrenceContext, 'viewer' | 'owner'>,
+): EventOccurrenceDto[] {
   const participants = loadParticipants(rows.map((item) => item.row.id));
-  const context: OccurrenceContext = { viewer, owner };
+  const context: OccurrenceContext = {
+    ...who,
+    projects: projectRefs(rows.map((item) => item.row.projectId)),
+  };
   const result: EventOccurrenceDto[] = [];
 
   for (const { row, organizer } of rows) {
@@ -267,12 +291,34 @@ export function listEvents(viewer: UserRow, query: EventListQuery): EventOccurre
       : [{ start: row.start, end: row.end }];
     for (const span of spans) {
       const occurrenceStart = row.frequency ? span.start : row.originalStart;
-      const dto = toOccurrenceDto(row, organizer, members, span, occurrenceStart, context);
-      if (dto.layer === 'mine' ? wantMine : wantDepartment) result.push(dto);
+      result.push(toOccurrenceDto(row, organizer, members, span, occurrenceStart, context));
     }
   }
 
   return result.sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
+}
+
+/** Встречи проекта в периоде — их видят все участники проекта. */
+export function listProjectEvents(
+  viewer: UserRow,
+  projectId: string,
+  query: { from: string; to: string },
+): EventOccurrenceDto[] {
+  const { from, to } = parseRange(query);
+  const inRange = sql`(
+    (${events.frequency} IS NULL AND ${events.end} > ${from.getTime()})
+    OR (${events.frequency} IS NOT NULL
+        AND (${events.endType} <> 'date' OR ${events.endDate} >= ${from.getTime()}))
+  )`;
+  const rows = db
+    .select({ row: events, organizer: users })
+    .from(events)
+    .innerJoin(users, eq(events.organizerId, users.id))
+    .where(
+      and(isNull(events.deletedAt), eq(events.projectId, projectId), lt(events.start, to), inRange),
+    )
+    .all();
+  return expandRows(rows, from, to, { viewer, owner: viewer });
 }
 
 export function getEventDetail(viewer: UserRow, id: string, occurrenceStart?: string): EventDetail {
@@ -311,7 +357,11 @@ export function getEventDetail(viewer: UserRow, id: string, occurrenceStart?: st
     : undefined;
 
   return {
-    ...toOccurrenceDto(row, organizer, participants, span, planned, { viewer, owner: viewer }),
+    ...toOccurrenceDto(row, organizer, participants, span, planned, {
+      viewer,
+      owner: viewer,
+      projects: projectRefs([row.projectId]),
+    }),
     description: row.descriptionHtml
       ? { json: row.descriptionJson, html: row.descriptionHtml }
       : null,

@@ -104,6 +104,18 @@ export const SOCKET_EVENTS = {
   settingsChanged: 'settings:changed',
   /** Уведомления прочитаны в другой вкладке или изменились счётчики сайдбара. */
   countersChanged: 'counters:changed',
+  /** Новое сообщение в чате: ChatMessageEvent. */
+  chatMessage: 'chat:message',
+  /** Сообщение изменено, удалено, закреплено, получило реакцию или ответ в треде. */
+  chatMessageUpdated: 'chat:message-updated',
+  /** Участник дочитал чат до сообщения: ChatReadEvent. */
+  chatRead: 'chat:read',
+  /** Участник печатает: ChatTypingEvent. */
+  chatTyping: 'chat:typing',
+  /** Изменился чат, состав участников или личное состояние чата: ChatChangedEvent. */
+  chatChanged: 'chat:changed',
+  /** Пользователь появился в сети или вышел: PresenceEvent. */
+  presence: 'presence:changed',
 } as const;
 
 export const DEFAULT_PAGE_SIZE = 20;

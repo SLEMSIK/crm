@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   DEFAULT_SETTINGS,
   TASK_PRIORITIES,
+  fileExtension,
   type ClientSettings,
   type PublicSettings,
   type TaskPriority,
@@ -66,15 +67,23 @@ export interface FileRules {
   extensions: string[];
   maxMb: number;
   maxBytes: number;
-  /** Значение атрибута accept для <input type="file">. */
-  accept: string;
+  /** Значение атрибута accept для <input type="file">; undefined — любые файлы. */
+  accept: string | undefined;
+  /** Подходит ли файл по типу. */
+  allows: (fileName: string) => boolean;
+  /** Подпись для зоны загрузки: «pdf, jpg — до 200 МБ» или «Любые файлы — до 200 МБ». */
+  hint: string;
 }
 
 const toRules = (files: ClientSettings['files']): FileRules => ({
   extensions: files.allowedExtensions,
   maxMb: files.maxSizeMb,
   maxBytes: files.maxSizeMb * 1024 * 1024,
-  accept: files.allowedExtensions.map((extension) => `.${extension}`).join(','),
+  accept: files.anyType
+    ? undefined
+    : files.allowedExtensions.map((extension) => `.${extension}`).join(','),
+  allows: (fileName) => files.anyType || files.allowedExtensions.includes(fileExtension(fileName)),
+  hint: `${files.anyType ? 'Любые файлы' : files.allowedExtensions.join(', ')} — до ${files.maxSizeMb} МБ`,
 });
 
 /** Ограничения на загружаемые файлы из настроек. */

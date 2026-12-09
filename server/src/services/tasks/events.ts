@@ -1,9 +1,10 @@
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { SOCKET_EVENTS, fullName, type TaskChangedEvent } from '@crm/shared';
 import { db } from '../../db';
-import { users } from '../../db/schema';
+import { tasks, users } from '../../db/schema';
 import { departmentRoom, emitToRooms, roleRoom, userRoom } from '../../realtime/io';
 import { notify } from '../notify';
+import { projectMemberIds } from '../projects/access';
 
 /**
  * Сообщает об изменении задачи всем, кто может её видеть: участникам,
@@ -16,7 +17,14 @@ export function broadcastTask(
   userIds: string[],
   departmentId: string | null,
 ): void {
-  const rooms = [...new Set(userIds)].map(userRoom);
+  // Задачу проекта видят все его участники.
+  const projectId = db
+    .select({ projectId: tasks.projectId })
+    .from(tasks)
+    .where(eq(tasks.id, taskId))
+    .get()?.projectId;
+  const audience = projectId ? [...userIds, ...projectMemberIds(projectId)] : userIds;
+  const rooms = [...new Set(audience)].map(userRoom);
   if (departmentId) rooms.push(departmentRoom(departmentId));
   rooms.push(roleRoom('admin'));
   const payload: TaskChangedEvent = { id: taskId, kind };

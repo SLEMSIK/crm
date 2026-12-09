@@ -8,3 +8,5 @@ export * from './calendar';
 export * from './payments';
 export * from './system';
 export * from './insights';
+export * from './messenger';
+export * from './projects';

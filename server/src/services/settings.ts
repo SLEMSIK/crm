@@ -128,6 +128,7 @@ function describe<S extends SettingsSection>(
       const v = value as SystemSettings['files'];
       return {
         'Максимальный размер файла': `${v.maxSizeMb} МБ`,
+        'Любые типы файлов': v.anyType ? 'да' : 'нет',
         'Разрешённые типы': list(v.allowedExtensions),
       };
     }
@@ -253,8 +254,8 @@ export async function updateSettings<S extends SettingsSection>(
 // ───── Файлы ─────
 
 setFileLimitsProvider(() => {
-  const { maxSizeMb, allowedExtensions } = getSettings().files;
-  return { maxSizeMb: Math.min(maxSizeMb, env.MAX_FILE_SIZE_MB), allowedExtensions };
+  const { maxSizeMb, anyType, allowedExtensions } = getSettings().files;
+  return { maxSizeMb: Math.min(maxSizeMb, env.MAX_FILE_SIZE_MB), anyType, allowedExtensions };
 });
 
 // Логотип виден всем; заменить его можно только через настройки.

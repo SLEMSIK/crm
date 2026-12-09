@@ -51,6 +51,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { getErrorMessage } from '@/lib/errors';
 import { queryKeys } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
+import { useProjects } from '@/features/projects/api';
 import { PRIORITY_BAR_CLASS } from './task-meta';
 import { countPanelFilters, serializeFilters, toListParams, type TaskFilters } from './filters';
 import { useTaskUi } from './task-ui-store';
@@ -195,6 +196,12 @@ function FiltersPanel({
     ...(departments.data ?? []).map((item) => ({ value: item.id, label: item.name })),
   ];
 
+  const projects = useProjects();
+  const projectOptions = [
+    { value: ALL, label: 'Все проекты' },
+    ...(projects.data ?? []).map((item) => ({ value: item.id, label: item.name })),
+  ];
+
   const togglePriority = (priority: (typeof TASK_PRIORITIES)[number]) => {
     const next = filters.priority.includes(priority)
       ? filters.priority.filter((item) => item !== priority)
@@ -284,6 +291,16 @@ function FiltersPanel({
           options={departmentOptions}
         />
       </Field>
+      {(projectOptions.length > 1 || filters.projectId) && (
+        <Field label="Проект">
+          <SimpleSelect
+            aria-label="Проект"
+            value={filters.projectId ?? ALL}
+            onValueChange={(value) => setFilters({ projectId: value === ALL ? null : value })}
+            options={projectOptions}
+          />
+        </Field>
+      )}
       <Field label="Важность">
         <div className="flex flex-wrap gap-1.5">
           {TASK_PRIORITIES.map((priority) => {
@@ -567,6 +584,7 @@ export function TaskFiltersBar({
                       creatorId: null,
                       priority: [],
                       departmentId: null,
+                      projectId: null,
                       deadlineFrom: null,
                       deadlineTo: null,
                       createdFrom: null,

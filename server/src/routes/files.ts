@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { PREVIEWABLE_MIMES, idSchema } from '@crm/shared';
+import { PREVIEWABLE_MIMES, VOICE_MIMES, idSchema } from '@crm/shared';
 import { toFileDto } from '../lib/dto';
 import { AppError, badRequest, forbidden, notFound, parse } from '../lib/errors';
 import { currentUser } from '../middleware/auth';
@@ -44,7 +44,8 @@ filesRouter.get('/:id/download', (req, res) => {
 
 filesRouter.get('/:id/preview', (req, res) => {
   const file = loadFile(req.params.id, currentUser(req), 'read');
-  if (!PREVIEWABLE_MIMES.includes(file.mime)) {
+  const playable = (VOICE_MIMES as readonly string[]).includes(file.mime);
+  if (!PREVIEWABLE_MIMES.includes(file.mime) && !playable) {
     throw new AppError(415, 'preview_unavailable', 'Предпросмотр для этого типа недоступен');
   }
   res.sendFile(absoluteFilePath(file), {

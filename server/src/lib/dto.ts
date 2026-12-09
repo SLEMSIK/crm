@@ -29,6 +29,7 @@ export function resolvePrefs(stored: NotificationPrefs | null): NotificationPref
     ...DEFAULT_NOTIFICATION_PREFS,
     ...stored,
     categories: { ...DEFAULT_NOTIFICATION_PREFS.categories, ...stored?.categories },
+    messenger: { ...DEFAULT_NOTIFICATION_PREFS.messenger, ...stored?.messenger },
   };
 }
 

@@ -3,6 +3,7 @@ import { ALLOWED_FILE_EXTENSIONS, MAX_FILE_SIZE_MB, TIMEZONE } from './constants
 import { idSchema, paginationSchema } from './schemas';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, type TaskPriority } from './tasks';
 import type { IsoDate, NotificationDto, UserBrief } from './types';
+import { DEFAULT_MESSENGER_PREFS, type MessengerPrefs } from './messenger';
 
 // ───── Уведомления ─────
 
@@ -26,7 +27,7 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> 
 };
 export const NOTIFICATION_CATEGORY_HINTS: Record<NotificationCategory, string> = {
   assignments: 'Вас назначили исполнителем или наблюдателем, задача сменила статус',
-  mentions: 'Вас упомянули в комментарии к задаче или заявке',
+  mentions: 'Вас упомянули в комментарии или в чате, ответили на ваше сообщение',
   comments: 'Новые комментарии в ваших задачах и заявках',
   deadlines: 'Срок задачи подходит или уже прошёл',
   payments: 'Заявки на оплату: новые, утверждённые, отклонённые, оплаченные, сроки оплаты',
@@ -36,6 +37,7 @@ export const NOTIFICATION_CATEGORY_HINTS: Record<NotificationCategory, string> =
 /** Категория по типу уведомления. null — системное, отключить нельзя. */
 export function notificationCategory(type: string): NotificationCategory | null {
   if (type === 'task_mention' || type === 'payment_mention') return 'mentions';
+  if (type === 'chat_mention' || type === 'chat_reply') return 'mentions';
   if (type === 'task_comment' || type === 'payment_comment') return 'comments';
   if (type === 'task_deadline_soon' || type === 'task_overdue') return 'deadlines';
   if (type.startsWith('task_')) return 'assignments';
@@ -66,6 +68,8 @@ export interface NotificationPrefs {
   browser: boolean;
   /** Проигрывать звук при новом уведомлении. */
   sound: boolean;
+  /** Сообщения мессенджера: звук, текст в уведомлении, группы и каналы. */
+  messenger: MessengerPrefs;
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
@@ -79,6 +83,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   },
   browser: false,
   sound: false,
+  messenger: DEFAULT_MESSENGER_PREFS,
 };
 
 export const notificationPrefsSchema = z
@@ -93,6 +98,9 @@ export const notificationPrefsSchema = z
       .partial(),
     browser: z.boolean(),
     sound: z.boolean(),
+    messenger: z
+      .object({ sound: z.boolean(), preview: z.boolean(), groups: z.boolean() })
+      .partial(),
   })
   .partial();
 export type NotificationPrefsInput = z.infer<typeof notificationPrefsSchema>;
@@ -199,6 +207,8 @@ export const AUDIT_ENTITIES = [
   'invite',
   'file',
   'recurring_rule',
+  'chat',
+  'project',
 ] as const;
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
 export const AUDIT_ENTITY_LABELS: Record<AuditEntity, string> = {
@@ -213,6 +223,8 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntity, string> = {
   invite: 'Приглашение',
   file: 'Файл',
   recurring_rule: 'Регулярная задача',
+  chat: 'Чат',
+  project: 'Проект',
 };
 
 export const auditListQuerySchema = paginationSchema.extend({
@@ -336,6 +348,8 @@ export interface SystemSettings {
   };
   files: {
     maxSizeMb: number;
+    /** Принимать файлы любого типа; иначе — только allowedExtensions. */
+    anyType: boolean;
     /** Разрешённые расширения — подмножество ALLOWED_FILE_EXTENSIONS. */
     allowedExtensions: string[];
   };
@@ -361,7 +375,11 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   payments: {
     newRequestRecipients: { departmentHead: true, admins: true, userIds: [] },
   },
-  files: { maxSizeMb: MAX_FILE_SIZE_MB, allowedExtensions: [...ALLOWED_FILE_EXTENSIONS] },
+  files: {
+    maxSizeMb: MAX_FILE_SIZE_MB,
+    anyType: true,
+    allowedExtensions: [...ALLOWED_FILE_EXTENSIONS],
+  },
   audit: { retentionDays: 365 },
 };
 
@@ -407,6 +425,7 @@ export const settingsSchemas = {
       .int('Целое число мегабайт')
       .min(1, 'Не меньше 1 МБ')
       .max(MAX_FILE_SIZE_MB, `Не больше ${MAX_FILE_SIZE_MB} МБ`),
+    anyType: z.boolean().default(true),
     allowedExtensions: z
       .array(z.string().refine((value) => ALLOWED_FILE_EXTENSIONS.includes(value)))
       .min(1, 'Оставьте хотя бы один тип')

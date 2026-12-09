@@ -112,7 +112,7 @@ export function FileUploader({
         );
       }
       for (const file of files.slice(0, Math.max(0, room))) {
-        if (!rules.extensions.includes(fileExtension(file.name))) {
+        if (!rules.allows(file.name)) {
           toast.error(`${file.name}: такой тип файлов не поддерживается`);
           continue;
         }
@@ -165,9 +165,7 @@ export function FileUploader({
             Перетащите {multiple ? 'файлы' : 'файл'} сюда или{' '}
             <span className="text-accent-text">выберите</span>
           </span>
-          <span className="text-xs text-subtle-foreground">
-            {rules.extensions.join(', ')} — до {rules.maxMb} МБ
-          </span>
+          <span className="text-xs text-subtle-foreground">{rules.hint}</span>
           <input
             ref={inputRef}
             id={inputId}

@@ -1,11 +1,12 @@
 import { useNavCounters } from '@/features/notifications/use-notifications';
-import { useApplySettings } from '@/hooks/useSettings';
+import { useApplySettings, useSettings } from '@/hooks/useSettings';
 import { CompanyBrand } from './company-brand';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ROLE_LABELS, fullName } from '@crm/shared';
 import { Avatar } from '@/components/ui/avatar';
 import { Sheet } from '@/components/ui/sheet';
+import { useUnreadChatsCount } from '@/features/messenger/hooks';
 import { TaskHosts } from '@/features/tasks/task-hosts';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { useSocket } from '@/hooks/useSocket';
@@ -24,7 +25,20 @@ export function AppLayout() {
 
   useSocket(user.id);
   useApplySettings();
-  const counters = useNavCounters();
+  const navCounters = useNavCounters();
+  const unreadChats = useUnreadChatsCount();
+  const counters = useMemo(
+    () => ({ ...navCounters, messenger: unreadChats }),
+    [navCounters, unreadChats],
+  );
+  const { companyName } = useSettings().general;
+
+  // Непрочитанные чаты видны в заголовке вкладки: «(3) Компания».
+  useEffect(() => {
+    document.title = unreadChats > 0 ? `(${unreadChats}) ${companyName}` : companyName;
+  }, [unreadChats, companyName]);
+  // Мессенджер — один экран на список и чат: при смене чата страница не перемонтируется.
+  const pageKey = location.pathname.startsWith('/messenger') ? '/messenger' : location.pathname;
 
   useEffect(() => {
     setMenuOpen(false);
@@ -49,7 +63,7 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col md:gap-3">
         <Header user={user} onOpenMenu={() => setMenuOpen(true)} />
         <main id="main" className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-1 md:pb-6 md:pt-2">
-          <PageTransition key={location.pathname}>
+          <PageTransition key={pageKey}>
             <Outlet />
           </PageTransition>
         </main>

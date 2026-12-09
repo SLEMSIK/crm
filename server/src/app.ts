@@ -12,6 +12,8 @@ import { departmentsRouter } from './routes/departments';
 import { employeesRouter } from './routes/employees';
 import { filesRouter } from './routes/files';
 import { invitesRouter } from './routes/invites';
+import { projectsRouter } from './routes/projects';
+import { messengerRouter } from './routes/messenger';
 import { counterpartiesRouter, paymentsRouter } from './routes/payments';
 import { profileRouter } from './routes/profile';
 import {
@@ -105,6 +107,8 @@ export function createApp() {
   secured.use('/calendar', calendarRouter);
   secured.use('/counterparties', counterpartiesRouter);
   secured.use('/payments', paymentsRouter);
+  secured.use('/messenger', messengerRouter);
+  secured.use('/projects', projectsRouter);
   secured.use('/users', requirePermission('users.manage'), usersRouter);
   api.use(secured);
 

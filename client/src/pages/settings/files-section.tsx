@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { formatFileSize } from '@/lib/utils';
 import { FieldError, GroupTitle, SectionCard, type SectionFormProps } from './section-card';
 import { sameValue } from './section-utils';
@@ -113,7 +114,20 @@ export function FilesSection({ initial, saving, errors, onSave }: SectionFormPro
         />
       </Field>
 
-      <div className="flex flex-col gap-2.5">
+      <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border bg-surface/40 px-3 py-2.5">
+        <span className="flex flex-col">
+          <span className="text-sm font-medium">Разрешить любые типы файлов</span>
+          <span className="text-xs text-muted-foreground">
+            Файлы незнакомых типов можно только скачать, предпросмотра для них нет
+          </span>
+        </span>
+        <Switch
+          checked={draft.anyType}
+          onCheckedChange={(checked) => setDraft((current) => ({ ...current, anyType: checked }))}
+        />
+      </label>
+
+      <div className={draft.anyType ? 'hidden' : 'flex flex-col gap-2.5'}>
         <GroupTitle hint="Уже загруженные файлы остаются доступными">Разрешённые типы</GroupTitle>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
           {ALLOWED_FILE_EXTENSIONS.map((extension) => (

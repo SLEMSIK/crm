@@ -1,7 +1,8 @@
 import { usePriorityLabels } from '@/hooks/useSettings';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Play, Repeat, Square } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { FolderKanban, Play, Repeat, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   RECURRENCE_FREQUENCY_LABELS,
@@ -256,6 +257,18 @@ export function TaskSidebar({ task }: { task: TaskDetail }) {
       <Row label="Учёт времени">
         <TimeBlock task={task} />
       </Row>
+
+      {task.project && (
+        <Row label="Проект">
+          <Link
+            to={`/messenger/${task.project.chatId}`}
+            className="inline-flex max-w-full items-center gap-1.5 text-accent-text hover:underline"
+          >
+            <FolderKanban className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">{task.project.name}</span>
+          </Link>
+        </Row>
+      )}
 
       <Row label="Отдел">
         {task.departmentName ?? <span className="text-subtle-foreground">Без отдела</span>}

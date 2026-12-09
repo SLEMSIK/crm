@@ -35,6 +35,7 @@ import { cleanRichText, plainTextDoc, type CleanRichText } from '../../lib/richT
 import { audit } from '../audit';
 import { getSettings } from '../settings';
 import { deleteFile, findFile } from '../files';
+import { findProject, projectMemberIds, requireProjectForItem } from '../projects/access';
 import { broadcastTask, namesOf, notifyTask } from './events';
 import { getParticipantIds, listAttachments, listChecklist, loadTask } from './read';
 
@@ -152,6 +153,8 @@ export function createTask(actor: UserRow, input: CreateTaskData, options: Creat
   const creator = db.select().from(users).where(eq(users.id, creatorId)).get();
   if (!creator) throw notFound('Постановщик не найден');
 
+  if (input.projectId && !system) requireProjectForItem(actor, input.projectId);
+
   const taskId = db.transaction((tx) => {
     let ruleId = options.fromRule?.ruleId ?? null;
 
@@ -196,6 +199,7 @@ export function createTask(actor: UserRow, input: CreateTaskData, options: Creat
         departmentId: creator.departmentId,
         parentId: input.parentId ?? null,
         estimateMinutes: input.estimateMinutes ?? null,
+        projectId: input.projectId ?? null,
         recurringRuleId: ruleId,
         occurrenceAt: options.fromRule?.occurrenceAt ?? null,
       })
@@ -384,6 +388,12 @@ export function updateTask(actor: UserRow, taskId: string, input: UpdateTaskInpu
     };
     patch.estimateMinutes = input.estimateMinutes;
   }
+  if (input.projectId !== undefined && input.projectId !== row.projectId) {
+    const next = input.projectId ? requireProjectForItem(actor, input.projectId) : null;
+    const previous = row.projectId ? findProject(row.projectId) : undefined;
+    changes.project = { from: previous?.name ?? null, to: next?.name ?? null };
+    patch.projectId = input.projectId;
+  }
   if (input.parentId !== undefined && input.parentId !== row.parentId) {
     let parentTitle: string | null = null;
     if (input.parentId) {
@@ -468,6 +478,10 @@ export function updateTask(actor: UserRow, taskId: string, input: UpdateTaskInpu
   );
   if (patch.departmentId !== undefined && row.departmentId) {
     broadcastTask(taskId, 'updated', [], row.departmentId);
+  }
+  // Задачу убрали из проекта — у его участников она должна исчезнуть.
+  if (patch.projectId !== undefined && row.projectId) {
+    broadcastTask(taskId, 'updated', projectMemberIds(row.projectId), null);
   }
 }
 

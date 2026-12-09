@@ -19,6 +19,7 @@ import { Card, CardDescription, CardHeader, CardTitle, GlassPanel } from '@/comp
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/label';
 import { Modal } from '@/components/ui/modal';
+import { MessengerPrefsCard } from '@/features/messenger/prefs-card';
 import { NotificationPrefsCard } from '@/features/notifications/prefs-card';
 import { useCurrentUser, useSetCurrentUser } from '@/hooks/useAuth';
 import { formatDateTime } from '@/lib/dates';
@@ -190,6 +191,7 @@ export default function ProfilePage() {
             </form>
           </Card>
           <NotificationPrefsCard user={user} />
+          <MessengerPrefsCard user={user} />
         </div>
 
         <div className="flex flex-col gap-4">

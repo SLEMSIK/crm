@@ -1,6 +1,6 @@
 import { fileRulesSnapshot } from '@/hooks/useSettings';
 import { toast } from 'sonner';
-import { fileExtension, type FileDto } from '@crm/shared';
+import type { FileDto } from '@crm/shared';
 import { filesApi } from '@/api';
 import { getErrorMessage } from '@/lib/errors';
 
@@ -14,7 +14,7 @@ export async function uploadFiles(files: File[]): Promise<FileDto[]> {
   const rules = fileRulesSnapshot();
   const uploaded: FileDto[] = [];
   for (const file of files) {
-    if (!rules.extensions.includes(fileExtension(file.name))) {
+    if (!rules.allows(file.name)) {
       toast.error(`«${file.name}»: недопустимый тип файла`);
       continue;
     }

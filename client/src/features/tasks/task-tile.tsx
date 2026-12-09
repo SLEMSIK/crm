@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CopyPlus,
   Ellipsis,
+  FolderKanban,
   Link2,
   ListChecks,
   ListTree,
@@ -181,6 +182,11 @@ export const TaskTile = forwardRef<HTMLDivElement, TaskTileProps>(
             </Meta>
           )}
           {task.recurringRuleId && <Meta icon={Repeat} label="Регулярная задача" />}
+          {task.project && (
+            <Meta icon={FolderKanban} label={`Проект: ${task.project.name}`}>
+              <span className="max-w-[9rem] truncate">{task.project.name}</span>
+            </Meta>
+          )}
           {timerRunning && (
             <Tooltip label="Идёт таймер">
               <span className="flex items-center gap-1 text-xs font-medium text-danger-text">

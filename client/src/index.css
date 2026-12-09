@@ -508,3 +508,37 @@
     }
   }
 }
+
+/* ───── Мессенджер: поле ввода ───── */
+@layer components {
+  .msg-composer {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .msg-editor {
+    min-height: 2.375rem;
+    max-height: 40dvh;
+    overflow-y: auto;
+    padding: 0.4375rem 0.875rem;
+    line-height: 1.5;
+  }
+
+  /* Телефон: шрифт не меньше 16px, иначе iOS увеличивает страницу при фокусе. */
+  @media (max-width: 767px) {
+    .msg-editor {
+      font-size: 1rem;
+    }
+  }
+
+  .msg-editor > * + * {
+    margin-top: 0.35em;
+  }
+
+  .msg-emoji em-emoji-picker {
+    --border-radius: var(--radius-xl);
+    --rgb-accent: var(--accent);
+    --shadow: none;
+    max-height: min(26rem, 60dvh);
+    max-width: calc(100vw - 1rem);
+  }
+}

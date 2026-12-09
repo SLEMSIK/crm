@@ -35,6 +35,7 @@ import { Modal } from '@/components/ui/modal';
 import { SimpleSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { RichTextEditor } from '@/features/editor';
+import { ProjectField } from '@/features/projects/project-field';
 import { useCurrentUser } from '@/hooks/useAuth';
 import { getErrorMessage, isApiError } from '@/lib/errors';
 import { queryKeys } from '@/lib/queryClient';
@@ -47,6 +48,8 @@ export interface EventFormDefaults {
   participantIds?: string[];
   /** Сразу показать все поля, а не быструю форму. */
   expanded?: boolean;
+  /** Проект, в котором назначается встреча. */
+  projectId?: string;
 }
 
 export type EventFormState =
@@ -76,6 +79,7 @@ interface FormValues {
   endCount: number;
   reminders: EventReminder[];
   departmentId: string | null;
+  projectId: string | null;
   description: RichTextInput | null;
 }
 
@@ -113,6 +117,7 @@ function initialValues(state: EventFormState): FormValues {
       endCount: 10,
       reminders: [15],
       departmentId: null,
+      projectId: defaults.projectId ?? null,
       description: null,
     };
   }
@@ -133,6 +138,7 @@ function initialValues(state: EventFormState): FormValues {
     endCount: rule?.endCount ?? 10,
     reminders: event.reminders,
     departmentId: event.departmentId,
+    projectId: event.project?.id ?? null,
     description: event.description,
   };
 }
@@ -206,6 +212,7 @@ export function EventFormModal({ state, onClose, onSaved }: EventFormModalProps)
         color: values.color,
         reminders: values.reminders,
         departmentId: values.departmentId,
+        projectId: values.projectId,
       };
       if (state.mode === 'create') return calendarApi.create({ ...input, recurrence });
       return calendarApi.update(state.event.id, {
@@ -588,6 +595,12 @@ export function EventFormModal({ state, onClose, onSaved }: EventFormModalProps)
                 </div>
               )
             )}
+
+            <ProjectField
+              value={values.projectId}
+              onChange={(projectId) => set('projectId', projectId)}
+              current={state.mode === 'edit' ? state.event.project : null}
+            />
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${uid}-description`}>Описание</Label>

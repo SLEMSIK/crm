@@ -5,6 +5,7 @@ import {
   Building2,
   FolderOpen,
   MailPlus,
+  MessagesSquare,
   Receipt,
   ScrollText,
   Settings,
@@ -29,6 +30,7 @@ import { DepartmentsTab } from '@/pages/users/departments-tab';
 import { InvitesTab } from '@/pages/users/invites-tab';
 import { UsersTab } from '@/pages/users/users-tab';
 import { AuditSection } from './audit-section';
+import { ChatsSection } from './chats-section';
 import { FilesSection } from './files-section';
 import { GeneralSection } from './general-section';
 import { PaymentsSection } from './payments-section';
@@ -40,6 +42,7 @@ const SECTIONS = [
   { key: 'departments', label: 'Отделы', icon: Building2 },
   { key: 'tasks', label: 'Задачи', icon: SquareCheckBig },
   { key: 'payments', label: 'Оплата счетов', icon: Receipt },
+  { key: 'chats', label: 'Чаты', icon: MessagesSquare },
   { key: 'files', label: 'Файлы', icon: FolderOpen },
   { key: 'audit', label: 'Журнал', icon: ScrollText },
 ] as const satisfies readonly { key: string; label: string; icon: LucideIcon }[];
@@ -233,6 +236,8 @@ export default function SettingsPage() {
             <UsersSection />
           ) : section === 'departments' ? (
             <DepartmentsTab />
+          ) : section === 'chats' ? (
+            <ChatsSection />
           ) : (
             <StoredSection key={section} section={section} />
           )}
